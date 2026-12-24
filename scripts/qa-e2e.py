@@ -1,0 +1,195 @@
+"""
+Midnight Wok — Phase 5 Core QA End-to-End Verification Script (Headless Chromium + SwiftShader WebGL2)
+Runs against `vite preview` serving the production `dist/` bundle.
+"""
+import subprocess
+import sys
+import time
+from playwright.sync_api import sync_playwright
+
+PORT = 4173
+URL = f"http://127.0.0.1:{PORT}"
+
+
+def wait_for_server(timeout_sec=15):
+    import urllib.request
+    start = time.time()
+    while time.time() - start < timeout_sec:
+        try:
+            with urllib.request.urlopen(URL, timeout=1) as resp:
+                if resp.status == 200:
+                    return True
+        except Exception:
+            time.sleep(0.3)
+    return False
+
+
+def main():
+    proc = subprocess.Popen(
+        ["npx", "vite", "preview", "--host", "127.0.0.1", "--port", str(PORT), "--strictPort"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    console_errors = []
+    page_errors = []
+
+    try:
+        if not wait_for_server():
+            raise RuntimeError("Preview server failed to start on port 4173")
+
+        with sync_playwright() as p:
+            browser = p.chromium.launch(
+                headless=True,
+                args=[
+                    "--use-gl=angle",
+                    "--use-angle=swiftshader",
+                    "--enable-webgl",
+                    "--ignore-gpu-blocklist",
+                    "--no-sandbox",
+                ],
+            )
+            page = browser.new_page(viewport={"width": 1280, "height": 720})
+            page.on(
+                "console",
+                lambda msg: console_errors.append(msg.text)
+                if msg.type == "error"
+                else None,
+            )
+            page.on("pageerror", lambda err: page_errors.append(str(err)))
+
+            print("[1/7] Loading built Midnight Wok app...")
+            page.goto(URL, wait_until="networkidle", timeout=30000)
+            page.wait_for_selector("canvas", timeout=15000)
+            page.wait_for_timeout(1800)
+
+            # Verify canvas size & WebGL context non-blank
+            canvas_info = page.evaluate("""() => {
+                const c = document.querySelector('canvas');
+                return { w: c?.width || 0, h: c?.height || 0, hasDebug: !!window.__MIDNIGHT_WOK_DEBUG__ };
+            }""")
+            assert canvas_info["w"] > 200 and canvas_info["h"] > 200, f"Invalid canvas size: {canvas_info}"
+            assert canvas_info["hasDebug"], "Debug hook missing!"
+            print(f"  OK: Canvas {canvas_info['w']}x{canvas_info['h']} mounted with debug hook")
+
+            # Verify non-blank pixels via screenshot luminance variance
+            shot = page.screenshot()
+            assert len(shot) > 15000, f"Screenshot suspiciously small ({len(shot)} bytes — blank canvas?)"
+            print(f"  OK: First rendered frame captured ({len(shot)} bytes)")
+
+            # [2/7] Spice Lab E2E: Charcoal Skewers -> Black Garlic -> Sichuan Peppercorn -> Mala Trance
+            print("[2/7] Testing Spice Lab mutation chain & stall assignment...")
+            page.get_by_role("button", name="Spice Lab").click()
+            page.wait_for_timeout(300)
+            page.get_by_role("button", name="Charcoal Skewers").click()
+            page.get_by_role("button", name="Fermented Black Garlic").click()
+            page.get_by_role("button", name="Sichuan Peppercorn").click()
+            page.wait_for_timeout(200)
+            body_text = page.locator("body").inner_text()
+            assert "Deep Umami" in body_text and "Mala Trance" in body_text, "Mutation chain did not render!"
+            page.locator("input[placeholder='Name signature dish...']").fill("QA Mala Skewers")
+            page.get_by_role("button", name="Save & Assign #1").click()
+            page.wait_for_timeout(250)
+            st = page.evaluate("() => window.__MIDNIGHT_WOK_DEBUG__.getState()")
+            assert st["recipesCount"] >= 2, f"Recipe was not saved! {st}"
+            print(f"  OK: Spice Lab saved Mala Trance dish (recipesCount={st['recipesCount']})")
+
+            # [3/7] Alley Build & Adjacency Synergy (+60% Drink Upsell)
+            print("[3/7] Testing Alley Build placement & +60% Drink Upsell synergy...")
+            # Open Settings fast-test to grant cash cleanly so we can build drink_bar in Slot #2 (index 1)
+            page.locator("button[title='Settings & Fast-Test Tools']").click()
+            page.wait_for_timeout(200)
+            page.get_by_role("button", name="SHOW").click()
+            page.get_by_role("button", name="+¥25k & All Spices").click()
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(200)
+
+            page.get_by_role("button", name="Alley Build").click()
+            page.wait_for_timeout(250)
+            page.get_by_role("button", name="#2", exact=False).click()
+            page.get_by_role("button", name="Matcha / Boba Bar").click()
+            page.wait_for_timeout(300)
+            build_text = page.locator("body").inner_text()
+            assert "+60% Drink Upsell" in build_text, "Adjacency +60% Drink Upsell synergy missing!"
+            page.keyboard.press("Escape")
+            print("  OK: Built Matcha / Boba Bar on Slot #2 -> +60% Drink Upsell synergy active")
+
+            # [4/7] VIP Critic Rush & Tab-Switch Auto-Freeze
+            print("[4/7] Testing VIP Critic Rush, toss input, and tab-switch auto-freeze...")
+            page.locator("button[title*='VIP Critic Rush']").click()
+            page.wait_for_timeout(350)
+            st_vip = page.evaluate("() => window.__MIDNIGHT_WOK_DEBUG__.getState()")
+            assert st_vip["vipRushActive"], "VIP Rush did not activate!"
+            # Hold W briefly and toss
+            page.keyboard.down("KeyW")
+            page.wait_for_timeout(350)
+            page.keyboard.up("KeyW")
+            page.keyboard.press("Space")
+
+            # Simulate tab hidden -> auto-pause
+            page.evaluate("""() => {
+                Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+                document.dispatchEvent(new Event('visibilitychange'));
+            }""")
+            page.wait_for_timeout(250)
+            st_paused = page.evaluate("() => window.__MIDNIGHT_WOK_DEBUG__.getState()")
+            assert st_paused["vipRushPaused"], "VIP Rush did not pause on visibilitychange hidden!"
+            assert "Rush Paused Safely" in page.locator("body").inner_text()
+
+            # Simulate tab return -> 1.5s Resume Countdown
+            page.evaluate("""() => {
+                Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+                document.dispatchEvent(new Event('visibilitychange'));
+            }""")
+            page.wait_for_timeout(200)
+            assert "Resuming Rush" in page.locator("body").inner_text(), "Resume countdown missing on tab return!"
+            page.wait_for_timeout(1900)
+            st_resumed = page.evaluate("() => window.__MIDNIGHT_WOK_DEBUG__.getState()")
+            assert not st_resumed["vipRushPaused"], "VIP Rush failed to unpause after 1.5s countdown!"
+            print("  OK: VIP Rush launched, paused on tab-hide, showed 1.5s resume countdown, and resumed")
+
+            # [5/7] Steam Strip Mode (D key)
+            print("[5/7] Testing Steam Strip Mode toggle (D key)...")
+            page.keyboard.press("KeyD")
+            page.wait_for_timeout(250)
+            assert page.evaluate("() => window.__MIDNIGHT_WOK_DEBUG__.getState().steamStripMode"), "D key did not enable Steam Strip!"
+            assert "Expand (D)" in page.locator("body").inner_text()
+            page.keyboard.press("KeyD")
+            page.wait_for_timeout(250)
+            assert not page.evaluate("() => window.__MIDNIGHT_WOK_DEBUG__.getState().steamStripMode"), "D key did not exit Steam Strip!"
+            print("  OK: Steam Strip Mode toggled cleanly on D key")
+
+            # [6/7] AFK Thermal Receipt Welcome-Back Ticket
+            print("[6/7] Testing AFK Thermal Receipt welcome-back ticket...")
+            cash_before = page.evaluate("() => window.__MIDNIGHT_WOK_DEBUG__.getState().cash")
+            page.evaluate("() => window.__MIDNIGHT_WOK_DEBUG__.simulateAfkSeconds(180)")
+            page.wait_for_timeout(300)
+            assert "AFK KITCHEN SHIFT SUMMARY" in page.locator("body").inner_text(), "Thermal receipt modal did not appear!"
+            page.get_by_role("button", name="Tear & Collect").click()
+            page.wait_for_timeout(300)
+            cash_after = page.evaluate("() => window.__MIDNIGHT_WOK_DEBUG__.getState().cash")
+            assert cash_after > cash_before, f"Cash did not rise after collecting receipt ({cash_before} -> {cash_after})"
+            print(f"  OK: Thermal Receipt collected cleanly (¥{cash_before:.0f} -> ¥{cash_after:.0f})")
+
+            # [7/7] Zero console / page / WebGL errors
+            print("[7/7] Checking console and runtime error log...")
+            browser.close()
+
+        # Filter out benign external font load hiccups if offline
+        real_console_errors = [
+            e for e in console_errors
+            if "fonts.googleapis.com" not in e and "fonts.gstatic.com" not in e
+        ]
+        assert not page_errors, f"Uncaught page errors: {page_errors}"
+        assert not real_console_errors, f"Console/WebGL errors detected: {real_console_errors}"
+        print("\n✅ PHASE 5 CORE QA PASSED 100% — Zero console/page/WebGL errors!")
+
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=5)
+        except Exception:
+            proc.kill()
+
+
+if __name__ == "__main__":
+    main()

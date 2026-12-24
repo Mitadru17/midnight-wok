@@ -139,12 +139,13 @@ export function tickVipRush(rush: VipRushState, dtSec: number, isHeating: boolea
 } {
   if (!rush.active) return { rush, finished: false };
 
-  const dt = Math.min(0.25, Math.max(0, dtSec));
+  const rawDt = Math.max(0, dtSec);
+  const dt = Math.min(0.25, rawDt);
 
-  // Resume countdown after returning from background tab
+  // Resume countdown after returning from background tab tracks real elapsed time
   if (rush.paused) {
     if (rush.resumeCountdownSec > 0) {
-      const nextCountdown = Math.max(0, rush.resumeCountdownSec - dt);
+      const nextCountdown = Math.max(0, rush.resumeCountdownSec - Math.min(2.0, rawDt));
       if (nextCountdown <= 0) {
         return {
           rush: { ...rush, paused: false, resumeCountdownSec: 0 },

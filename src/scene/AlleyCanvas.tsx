@@ -1,5 +1,5 @@
-import { Suspense } from 'react';
-import { Canvas } from '@react-three/fiber';
+import { Suspense, useEffect } from 'react';
+import { Canvas, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useGameStore } from '../sim/store';
 import { AlleyEnvironment } from './AlleyEnvironment';
@@ -10,6 +10,17 @@ import { LivingAlleyNPCs } from './LivingAlleyNPCs';
 import { preloadAllAssets } from './assetLoader';
 
 preloadAllAssets();
+
+function SteamFrameThrottler({ active }: { active: boolean }) {
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => {
+    if (!active) return;
+    invalidate();
+    const id = window.setInterval(() => invalidate(), 42); // ~24 FPS cap
+    return () => window.clearInterval(id);
+  }, [active, invalidate]);
+  return null;
+}
 
 /**
  * AlleyCanvas (Phase 3 Baseline — intentionally clean standard lighting and no post-processing
@@ -31,6 +42,7 @@ export function AlleyCanvas() {
     <div className="fixed inset-0 z-0">
       <Canvas
         shadows
+        frameloop={steamStripMode ? 'demand' : 'always'}
         dpr={dpr}
         camera={{ position: CAMERA_PRESETS.overview.pos, fov: 46, near: 0.15, far: 90 }}
         gl={{
@@ -41,6 +53,7 @@ export function AlleyCanvas() {
         }}
       >
         <color attach="background" args={['#141926']} />
+        <SteamFrameThrottler active={steamStripMode} />
 
         {/* Phase 3 Baseline Lighting (simple ambient + directional + basic stall fill lights) */}
         <ambientLight intensity={0.62} color="#b8c4e0" />

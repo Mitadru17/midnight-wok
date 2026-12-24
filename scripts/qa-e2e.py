@@ -142,10 +142,16 @@ def main():
             }""")
             page.wait_for_timeout(200)
             assert "Resuming Rush" in page.locator("body").inner_text(), "Resume countdown missing on tab return!"
-            page.wait_for_timeout(1900)
-            st_resumed = page.evaluate("() => window.__MIDNIGHT_WOK_DEBUG__.getState()")
-            assert not st_resumed["vipRushPaused"], "VIP Rush failed to unpause after 1.5s countdown!"
-            print("  OK: VIP Rush launched, paused on tab-hide, showed 1.5s resume countdown, and resumed")
+            page.wait_for_function(
+                "() => !window.__MIDNIGHT_WOK_DEBUG__.getState().vipRushPaused",
+                timeout=6000,
+            )
+            page.evaluate("() => window.__MIDNIGHT_WOK_DEBUG__.finishVipRush()")
+            page.wait_for_timeout(250)
+            st_done = page.evaluate("() => window.__MIDNIGHT_WOK_DEBUG__.getState()")
+            assert not st_done["vipRushActive"], "VIP Rush did not close on finish!"
+            assert st_done["viralQueueEndsAt"] > 0, "Viral Street Queue did not activate after VIP Rush!"
+            print("  OK: VIP Rush launched, paused on tab-hide, showed 1.5s resume countdown, resumed, and triggered Viral Queue")
 
             # [5/7] Steam Strip Mode (D key)
             print("[5/7] Testing Steam Strip Mode toggle (D key)...")

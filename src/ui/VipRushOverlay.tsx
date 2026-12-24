@@ -19,7 +19,7 @@ export function VipRushOverlay() {
     let raf = 0;
     let last = performance.now();
     const step = (now: number) => {
-      const dt = Math.min(0.1, (now - last) / 1000);
+      const dt = Math.min(1.0, Math.max(0, (now - last) / 1000));
       last = now;
       tickVip(dt);
       raf = requestAnimationFrame(step);

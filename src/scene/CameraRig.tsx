@@ -21,6 +21,7 @@ declare global {
       setHudHidden: (hidden: boolean) => void;
       triggerShowcaseAlley: () => void;
       simulateAfkSeconds: (sec: number) => void;
+      finishVipRush: () => void;
       getState: () => unknown;
       measureFps: (frames?: number) => Promise<{ fps: number; avgFrameMs: number; frames: number }>;
     };
@@ -64,6 +65,7 @@ export function CameraRig() {
       setHudHidden: (hidden) => useGameStore.getState().setHudHiddenForCapture(hidden),
       triggerShowcaseAlley: () => useGameStore.getState().devLoadShowcaseAlley(),
       simulateAfkSeconds: (sec) => useGameStore.getState().devSimulateAfkSeconds(sec),
+      finishVipRush: () => useGameStore.getState().finishVipRushNow(),
       getState: () => {
         const s = useGameStore.getState();
         return {

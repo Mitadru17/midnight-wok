@@ -7,6 +7,7 @@ import { AlleySlots } from './AlleySlots';
 import { AtmosphereEffects } from './AtmosphereEffects';
 import { CameraRig, CAMERA_PRESETS } from './CameraRig';
 import { LivingAlleyNPCs } from './LivingAlleyNPCs';
+import { VisualPolishLayer } from './VisualPolishLayer';
 import { preloadAllAssets } from './assetLoader';
 
 preloadAllAssets();
@@ -22,10 +23,6 @@ function SteamFrameThrottler({ active }: { active: boolean }) {
   return null;
 }
 
-/**
- * AlleyCanvas (Phase 3 Baseline — intentionally clean standard lighting and no post-processing
- * so Phase 6 executes SKILL.md game-visual-polish cleanly with measurable before/after comparison).
- */
 export function AlleyCanvas() {
   const qualityTier = useGameStore((s) => s.qualityTier);
   const steamStripMode = useGameStore((s) => s.steamStripMode);
@@ -48,29 +45,44 @@ export function AlleyCanvas() {
         gl={{
           antialias: !steamStripMode,
           powerPreference: 'high-performance',
-          toneMapping: THREE.NoToneMapping, // Baseline prior to Phase 6 ACES Filmic polish
+          toneMapping: THREE.ACESFilmicToneMapping,
+          toneMappingExposure: 1.06,
           outputColorSpace: THREE.SRGBColorSpace,
         }}
+        onCreated={({ gl }) => {
+          gl.shadowMap.type = THREE.PCFSoftShadowMap;
+        }}
       >
-        <color attach="background" args={['#141926']} />
+        <color attach="background" args={['#090e1c']} />
+        <fogExp2 attach="fog" args={['#090e1c', 0.030]} />
         <SteamFrameThrottler active={steamStripMode} />
 
-        {/* Phase 3 Baseline Lighting (simple ambient + directional + basic stall fill lights) */}
-        <ambientLight intensity={0.62} color="#b8c4e0" />
+        {/* Layer 3+4: Moody midnight three-point contrast + tight PCFSoft shadow frustum */}
+        <hemisphereLight args={['#4b72bd', '#4f2c18', 0.38]} />
         <directionalLight
-          position={[6, 14, 8]}
-          intensity={1.15}
-          color="#dce8ff"
+          position={[5.5, 13.5, 9]}
+          intensity={0.88}
+          color="#8ab3ff"
           castShadow
-          shadow-mapSize-width={1024}
-          shadow-mapSize-height={1024}
+          shadow-mapSize-width={qualityTier === 'high' ? 2048 : qualityTier === 'medium' ? 1024 : 512}
+          shadow-mapSize-height={qualityTier === 'high' ? 2048 : qualityTier === 'medium' ? 1024 : 512}
+          shadow-camera-left={-10}
+          shadow-camera-right={10}
+          shadow-camera-top={15}
+          shadow-camera-bottom={-15}
+          shadow-camera-near={1}
+          shadow-camera-far={34}
+          shadow-bias={-0.0004}
+          shadow-normalBias={0.025}
         />
-        <pointLight position={[-1.4, 2.6, -9.2]} intensity={2.6} distance={9} color="#ffaa66" />
-        <pointLight position={[1.4, 2.8, -4.5]} intensity={2.2} distance={9} color="#ff8e52" />
-        <pointLight position={[-1.4, 2.8, 1.8]} intensity={2.0} distance={9} color="#ffaa66" />
-        <pointLight position={[1.2, 2.6, 7.2]} intensity={2.0} distance={9} color="#a8d4ff" />
+        <pointLight position={[-1.4, 2.7, -9.2]} intensity={8.8} distance={11} decay={2} color="#ff9642" />
+        <pointLight position={[1.4, 2.8, -5.0]} intensity={7.2} distance={11} decay={2} color="#ff6a30" />
+        <pointLight position={[-1.3, 2.7, 1.8]} intensity={6.8} distance={11} decay={2} color="#ff9642" />
+        <pointLight position={[1.2, 2.6, 6.8]} intensity={6.5} distance={11} decay={2} color="#68bdff" />
+        <pointLight position={[0, 1.6, -1.5]} intensity={2.6} distance={14} decay={2} color="#ffb270" />
 
         <Suspense fallback={null}>
+          <VisualPolishLayer />
           <AlleyEnvironment />
           <AlleySlots />
           <LivingAlleyNPCs />

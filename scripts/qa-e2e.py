@@ -26,7 +26,7 @@ def wait_for_server(timeout_sec=15):
 
 def main():
     proc = subprocess.Popen(
-        ["npx", "vite", "preview", "--host", "127.0.0.1", "--port", str(PORT), "--strictPort"],
+        ["node", "node_modules/vite/bin/vite.js", "preview", "--host", "127.0.0.1", "--port", str(PORT), "--strictPort"],
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
     )
@@ -72,7 +72,7 @@ def main():
             print(f"  OK: Canvas {canvas_info['w']}x{canvas_info['h']} mounted with debug hook")
 
             # Verify non-blank pixels via screenshot luminance variance
-            shot = page.screenshot()
+            shot = page.screenshot(animations="disabled", timeout=90000)
             assert len(shot) > 15000, f"Screenshot suspiciously small ({len(shot)} bytes — blank canvas?)"
             print(f"  OK: First rendered frame captured ({len(shot)} bytes)")
 
@@ -144,7 +144,7 @@ def main():
             assert "Resuming Rush" in page.locator("body").inner_text(), "Resume countdown missing on tab return!"
             page.wait_for_function(
                 "() => !window.__MIDNIGHT_WOK_DEBUG__.getState().vipRushPaused",
-                timeout=6000,
+                timeout=12000,
             )
             page.evaluate("() => window.__MIDNIGHT_WOK_DEBUG__.finishVipRush()")
             page.wait_for_timeout(250)

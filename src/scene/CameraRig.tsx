@@ -8,7 +8,7 @@ import type { CameraPreset, QualityTier } from '../sim/types';
 
 export const CAMERA_PRESETS: Record<CameraPreset, { pos: [number, number, number]; target: [number, number, number] }> = {
   overview: { pos: [1.15, 7.2, 13.8], target: [0.0, 1.3, -1.6] },
-  wok: { pos: [-0.25, 1.92, -6.9], target: [-2.65, 1.15, -9.2] },
+  wok: { pos: [-0.95, 1.92, -7.85], target: [-2.68, 1.15, -9.35] },
   street: { pos: [0.22, 1.68, 9.8], target: [-0.25, 1.48, -6.8] },
   grid: { pos: [0.0, 16.5, 5.8], target: [0.0, 0.0, -0.5] },
 };
@@ -18,6 +18,7 @@ declare global {
     __MIDNIGHT_WOK_DEBUG__?: {
       setCamera: (preset: CameraPreset, instant?: boolean) => void;
       setQuality: (tier: QualityTier) => void;
+      setSteamStrip: (enabled: boolean) => void;
       setHudHidden: (hidden: boolean) => void;
       triggerShowcaseAlley: () => void;
       simulateAfkSeconds: (sec: number) => void;
@@ -62,6 +63,7 @@ export function CameraRig() {
         }
       },
       setQuality: (tier) => useGameStore.getState().setQualityTier(tier),
+      setSteamStrip: (enabled) => useGameStore.getState().toggleSteamStripMode(enabled),
       setHudHidden: (hidden) => useGameStore.getState().setHudHiddenForCapture(hidden),
       triggerShowcaseAlley: () => useGameStore.getState().devLoadShowcaseAlley(),
       simulateAfkSeconds: (sec) => useGameStore.getState().devSimulateAfkSeconds(sec),

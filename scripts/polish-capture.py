@@ -15,7 +15,7 @@ import time
 import urllib.request
 from playwright.sync_api import sync_playwright
 
-PORT = 4174
+PORT = 4184
 URL = f"http://127.0.0.1:{PORT}"
 OUT_DIR = os.path.join(os.getcwd(), "polish-screenshots")
 os.makedirs(OUT_DIR, exist_ok=True)
@@ -39,7 +39,7 @@ def main():
     capture_hud = "--hud" in sys.argv
 
     proc = subprocess.Popen(
-        ["npx", "vite", "preview", "--host", "127.0.0.1", "--port", str(PORT), "--strictPort"],
+        ["node", "node_modules/vite/bin/vite.js", "preview", "--host", "127.0.0.1", "--port", str(PORT), "--strictPort"],
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
     )
@@ -71,7 +71,7 @@ def main():
             page.on("pageerror", lambda err: page_errors.append(str(err)))
 
             page.goto(URL, wait_until="networkidle", timeout=30000)
-            page.wait_for_selector("canvas", timeout=15000)
+            page.wait_for_selector("canvas", timeout=30000)
             page.wait_for_timeout(2000)
 
             # Load rich showcase alley so every layer uses identical composition
@@ -85,7 +85,7 @@ def main():
                 page.evaluate(f"() => window.__MIDNIGHT_WOK_DEBUG__.setCamera('{preset}', true)")
                 page.wait_for_timeout(900)
                 out_path = os.path.join(OUT_DIR, f"{prefix}-{preset}.png")
-                page.screenshot(path=out_path)
+                page.screenshot(path=out_path, animations="disabled", timeout=90000)
                 print(f"Captured {out_path} ({os.path.getsize(out_path)} bytes)")
 
             if capture_hud:
@@ -95,16 +95,20 @@ def main():
                 }""")
                 page.wait_for_timeout(700)
                 hud_path = os.path.join(OUT_DIR, f"{prefix}-hud-readability.png")
-                page.screenshot(path=hud_path)
+                page.screenshot(path=hud_path, animations="disabled", timeout=90000)
                 print(f"Captured {hud_path} ({os.path.getsize(hud_path)} bytes)")
 
             if measure_fps:
                 page.evaluate("() => window.__MIDNIGHT_WOK_DEBUG__.setCamera('overview', true)")
                 for tier in ["high", "medium", "low"]:
-                    page.evaluate(f"() => window.__MIDNIGHT_WOK_DEBUG__.setQuality('{tier}')")
-                    page.wait_for_timeout(600)
-                    res = page.evaluate("() => window.__MIDNIGHT_WOK_DEBUG__.measureFps(24)")
+                    page.evaluate(f"() => {{ window.__MIDNIGHT_WOK_DEBUG__.setSteamStrip(false); window.__MIDNIGHT_WOK_DEBUG__.setQuality('{tier}'); }}")
+                    page.wait_for_timeout(700)
+                    res = page.evaluate("() => window.__MIDNIGHT_WOK_DEBUG__.measureFps(8)")
                     print(f"FPS [{prefix} / {tier}]: {res['fps']} fps ({res['avgFrameMs']} ms/frame)")
+                page.evaluate("() => { window.__MIDNIGHT_WOK_DEBUG__.setQuality('low'); window.__MIDNIGHT_WOK_DEBUG__.setSteamStrip(true); }")
+                page.wait_for_timeout(700)
+                res_steam = page.evaluate("() => window.__MIDNIGHT_WOK_DEBUG__.measureFps(8)")
+                print(f"FPS [{prefix} / steam]: {res_steam['fps']} fps ({res_steam['avgFrameMs']} ms/frame)")
 
             browser.close()
 

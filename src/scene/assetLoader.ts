@@ -1,5 +1,56 @@
+import { useMemo } from 'react';
 import * as THREE from 'three';
-import { useGLTF } from '@react-three/drei';
+import { useGLTF, useTexture } from '@react-three/drei';
+import { applyFresnelRimShader } from './polishShaders';
+
+const _pbrCache = new Map<string, {
+  map: THREE.Texture;
+  normalMap: THREE.Texture;
+  roughnessMap: THREE.Texture;
+  aoMap: THREE.Texture;
+}>();
+
+export function usePbrTextureSet(folderUrl: string, repeatX = 1, repeatY = 1) {
+  const maps = useTexture({
+    map: `${folderUrl}/diff.jpg`,
+    normalMap: `${folderUrl}/nor.jpg`,
+    roughnessMap: `${folderUrl}/rough.jpg`,
+    aoMap: `${folderUrl}/ao.jpg`,
+  });
+
+  return useMemo(() => {
+    const key = `${folderUrl}_${repeatX}_${repeatY}`;
+    const existing = _pbrCache.get(key);
+    if (existing) return existing;
+
+    const configure = (src: THREE.Texture, colorSpace: THREE.ColorSpace) => {
+      const tex = src.clone();
+      tex.colorSpace = colorSpace;
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(repeatX, repeatY);
+      tex.anisotropy = 4;
+      tex.needsUpdate = true;
+      return tex;
+    };
+
+    const out = {
+      map: configure(maps.map, THREE.SRGBColorSpace),
+      normalMap: configure(maps.normalMap, THREE.NoColorSpace),
+      roughnessMap: configure(maps.roughnessMap, THREE.NoColorSpace),
+      aoMap: configure(maps.aoMap, THREE.NoColorSpace),
+    };
+    _pbrCache.set(key, out);
+    return out;
+  }, [maps.map, maps.normalMap, maps.roughnessMap, maps.aoMap, folderUrl, repeatX, repeatY]);
+}
+
+export function ensureUv1(geo: THREE.BufferGeometry | null) {
+  if (!geo) return;
+  if (geo.attributes.uv && !geo.attributes.uv1) {
+    geo.setAttribute('uv1', geo.attributes.uv);
+  }
+}
 
 export const ASSET_PATHS = {
   hdri: '/assets/hdri/shanghai_bund_1k.hdr',
@@ -100,6 +151,25 @@ export function makeVerticalKanjiTexture(chars: string, bg: string, fg: string, 
   return tex;
 }
 
+let _contactShadowTex: THREE.CanvasTexture | null = null;
+export function getContactShadowTexture(): THREE.CanvasTexture {
+  if (_contactShadowTex) return _contactShadowTex;
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d')!;
+  const grad = ctx.createRadialGradient(64, 64, 8, 64, 64, 60);
+  grad.addColorStop(0, 'rgba(3, 4, 8, 0.72)');
+  grad.addColorStop(0.55, 'rgba(4, 6, 12, 0.36)');
+  grad.addColorStop(1, 'rgba(4, 6, 12, 0.0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.needsUpdate = true;
+  _contactShadowTex = tex;
+  return tex;
+}
+
 export function makeSteamPuffTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 128;
@@ -136,6 +206,7 @@ export function makeFloatingTextTexture(text: string, color: string): THREE.Canv
   return tex;
 }
 
+const _charMatCache = new Map<string, THREE.MeshStandardMaterial>();
 export function cloneCharacterHierarchy(source: THREE.Object3D): THREE.Object3D {
   const clone = source.clone(true);
   clone.traverse((child) => {
@@ -143,6 +214,18 @@ export function cloneCharacterHierarchy(source: THREE.Object3D): THREE.Object3D 
       const m = child as THREE.Mesh;
       m.castShadow = true;
       m.receiveShadow = true;
+      const src = m.material as THREE.MeshStandardMaterial;
+      if (src && src.isMeshStandardMaterial) {
+        const key = `${src.name || src.uuid}_${src.color.getHexString()}`;
+        let upgraded = _charMatCache.get(key);
+        if (!upgraded) {
+          upgraded = src.clone();
+          upgraded.envMapIntensity = 0.48;
+          applyFresnelRimShader(upgraded, '#85b2ff', 0.26);
+          _charMatCache.set(key, upgraded);
+        }
+        m.material = upgraded;
+      }
     }
   });
   return clone;

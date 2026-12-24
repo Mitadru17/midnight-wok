@@ -44,7 +44,7 @@ export function BottomDock() {
               key={item.id}
               type="button"
               onClick={() => setActiveDrawer(item.id)}
-              className={`relative flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium transition cursor-pointer ${
+              className={`relative flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium whitespace-nowrap transition cursor-pointer ${
                 active
                   ? 'bg-[#ff9f43]/25 text-[#ffbe76] border border-[#ff9f43]/60'
                   : item.glow

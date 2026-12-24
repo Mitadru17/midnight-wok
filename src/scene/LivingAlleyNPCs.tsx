@@ -81,13 +81,13 @@ function TraitReactionVfx({ type, position }: { type: ReactionVfx; position: [nu
   if (type === 'dragon_breath') {
     return (
       <group ref={grpRef} position={position}>
-        <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0.1, 0]}>
-          <torusGeometry args={[0.28, 0.045, 8, 18]} />
-          <meshStandardMaterial color="#ff6b2b" emissive="#ff4d1a" emissiveIntensity={1.8} transparent opacity={0.85} />
+        <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0.12, 0]}>
+          <torusGeometry args={[0.25, 0.024, 8, 20]} />
+          <meshStandardMaterial color="#ff7733" emissive="#ff521a" emissiveIntensity={1.9} toneMapped={false} transparent opacity={0.82} />
         </mesh>
-        <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0.36, 0]} scale={0.72}>
-          <torusGeometry args={[0.28, 0.038, 8, 16]} />
-          <meshStandardMaterial color="#ffb347" emissive="#ff7a1a" emissiveIntensity={1.6} transparent opacity={0.72} />
+        <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0.38, 0]} scale={0.7}>
+          <torusGeometry args={[0.25, 0.02, 8, 18]} />
+          <meshStandardMaterial color="#ffb347" emissive="#ff7a1a" emissiveIntensity={1.65} toneMapped={false} transparent opacity={0.68} />
         </mesh>
       </group>
     );
@@ -97,8 +97,8 @@ function TraitReactionVfx({ type, position }: { type: ReactionVfx; position: [nu
       <group ref={grpRef} position={position}>
         {[0, 1, 2, 3, 4].map((i) => (
           <mesh key={i} position={[Math.cos(i * 1.25) * 0.28, i * 0.12, Math.sin(i * 1.25) * 0.28]}>
-            <sphereGeometry args={[0.055, 8, 8]} />
-            <meshStandardMaterial color="#ffd166" emissive="#facc15" emissiveIntensity={1.85} />
+            <sphereGeometry args={[0.048, 8, 8]} />
+            <meshStandardMaterial color="#ffd166" emissive="#facc15" emissiveIntensity={1.9} toneMapped={false} />
           </mesh>
         ))}
       </group>
@@ -109,8 +109,8 @@ function TraitReactionVfx({ type, position }: { type: ReactionVfx; position: [nu
       <group ref={grpRef} position={position}>
         {[0, 1, 2, 3].map((i) => (
           <mesh key={i} position={[Math.cos(i * 1.57) * 0.32, (i % 2) * 0.2, Math.sin(i * 1.57) * 0.32]}>
-            <octahedronGeometry args={[0.065]} />
-            <meshStandardMaterial color="#22d3ee" emissive="#06b6d4" emissiveIntensity={2.0} />
+            <octahedronGeometry args={[0.055]} />
+            <meshStandardMaterial color="#22d3ee" emissive="#06b6d4" emissiveIntensity={2.05} toneMapped={false} />
           </mesh>
         ))}
       </group>
@@ -120,8 +120,8 @@ function TraitReactionVfx({ type, position }: { type: ReactionVfx; position: [nu
     return (
       <group ref={grpRef} position={position}>
         <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0.22, 0]}>
-          <torusGeometry args={[0.32, 0.03, 8, 22]} />
-          <meshStandardMaterial color="#c084fc" emissive="#a855f7" emissiveIntensity={1.9} />
+          <torusGeometry args={[0.3, 0.022, 8, 22]} />
+          <meshStandardMaterial color="#c084fc" emissive="#a855f7" emissiveIntensity={1.9} toneMapped={false} />
         </mesh>
       </group>
     );
@@ -131,8 +131,8 @@ function TraitReactionVfx({ type, position }: { type: ReactionVfx; position: [nu
     <group ref={grpRef} position={position}>
       {[0, 1, 2].map((i) => (
         <mesh key={i} position={[Math.sin(i * 2.1) * 0.22, i * 0.14, Math.cos(i * 2.1) * 0.22]}>
-          <dodecahedronGeometry args={[0.095]} />
-          <meshStandardMaterial color="#bae6fd" emissive="#7dd3fc" emissiveIntensity={1.35} transparent opacity={0.65} />
+          <dodecahedronGeometry args={[0.085]} />
+          <meshStandardMaterial color="#bae6fd" emissive="#7dd3fc" emissiveIntensity={1.45} toneMapped={false} transparent opacity={0.62} />
         </mesh>
       ))}
     </group>

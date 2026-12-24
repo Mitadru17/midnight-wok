@@ -45,9 +45,68 @@ export function AtmosphereEffects() {
       .map((s) => SLOT_POSITIONS[s.index]);
   }, [slots]);
 
+  const causticMat = useMemo(() => {
+    return new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: {
+        uTime: { value: 0 },
+      },
+      vertexShader: /* glsl */ `
+        varying vec3 vWorld;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorld = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform float uTime;
+        varying vec3 vWorld;
+        float hash21(vec2 p) {
+          return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+        }
+        float vnoise(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),
+            mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x),
+            f.y
+          );
+        }
+        float fbm(vec2 p) {
+          float v = 0.0;
+          float a = 0.5;
+          for (int i = 0; i < 3; i++) {
+            v += a * vnoise(p);
+            p *= 2.05;
+            a *= 0.5;
+          }
+          return v;
+        }
+        void main() {
+          vec2 p = vWorld.xz;
+          float f1 = fbm(p * 1.15 + vec2(uTime * 0.16, -uTime * 0.12));
+          float f2 = fbm(p * 1.35 + vec2(-uTime * 0.14, uTime * 0.11) + vec2(4.2, 1.7));
+          float filament = pow(clamp(1.0 - abs(f1 - f2) * 3.2, 0.0, 1.0), 5.0);
+          float puddleMask = smoothstep(0.46, 0.66, fbm(p * 0.24));
+          float edgeFade = 1.0 - smoothstep(0.8, 2.8, abs(p.x));
+          float warmMix = smoothstep(0.3, 0.7, vnoise(vec2(p.y * 0.28, p.x * 0.18)));
+          vec3 col = mix(vec3(0.36, 0.64, 0.96), vec3(1.0, 0.64, 0.3), warmMix);
+          float alpha = filament * puddleMask * edgeFade * 0.08;
+          gl_FragColor = vec4(col, alpha);
+        }
+      `,
+    });
+  }, []);
+
   useFrame(({ clock }, delta) => {
     const dt = Math.min(delta, 0.08);
     const t = clock.getElapsedTime();
+    causticMat.uniforms.uTime.value = t;
 
     if (rainRef.current) {
       for (let i = 0; i < rainCount; i++) {
@@ -95,10 +154,17 @@ export function AtmosphereEffects() {
 
   return (
     <group name="atmosphere_effects">
+      {/* High-tier only: animated dual counter-scrolling puddle caustics (dropped first in Medium) */}
+      {qualityTier === 'high' && !steamStripMode && (
+        <mesh position={[0, 0.009, 0]} rotation={[-Math.PI / 2, 0, 0]} material={causticMat}>
+          <planeGeometry args={[6.8, 30]} />
+        </mesh>
+      )}
+
       {/* Instanced rain streaks */}
       <instancedMesh ref={rainRef} args={[undefined, undefined, rainCount]} frustumCulled={false}>
-        <boxGeometry args={[0.012, 0.56, 0.012]} />
-        <meshBasicMaterial color="#b7d2f0" transparent opacity={0.32} depthWrite={false} />
+        <boxGeometry args={[0.0055, 0.52, 0.0055]} />
+        <meshBasicMaterial color="#a8c9f0" transparent opacity={0.22} depthWrite={false} />
       </instancedMesh>
 
       {/* Expanding puddle ripple rings */}

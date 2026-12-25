@@ -1,6 +1,9 @@
 import { useMemo } from 'react';
+import { useLoader } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useGLTF, useTexture } from '@react-three/drei';
+import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
+import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { applyFresnelRimShader } from './polishShaders';
 
 const _pbrCache = new Map<string, {
@@ -29,7 +32,7 @@ export function usePbrTextureSet(folderUrl: string, repeatX = 1, repeatY = 1) {
       tex.wrapS = THREE.RepeatWrapping;
       tex.wrapT = THREE.RepeatWrapping;
       tex.repeat.set(repeatX, repeatY);
-      tex.anisotropy = 4;
+      tex.anisotropy = 2;
       tex.needsUpdate = true;
       return tex;
     };
@@ -43,6 +46,49 @@ export function usePbrTextureSet(folderUrl: string, repeatX = 1, repeatY = 1) {
     _pbrCache.set(key, out);
     return out;
   }, [maps.map, maps.normalMap, maps.roughnessMap, maps.aoMap, folderUrl, repeatX, repeatY]);
+}
+
+const _srgbCache = new Map<string, THREE.Texture>();
+export function useSrgbTexture(url: string): THREE.Texture {
+  const loaded = useTexture(url);
+  return useMemo(() => {
+    const cached = _srgbCache.get(url);
+    if (cached) return cached;
+    const tex = loaded.clone();
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 2;
+    tex.needsUpdate = true;
+    _srgbCache.set(url, tex);
+    return tex;
+  }, [loaded, url]);
+}
+
+/** Strict sRGB (albedo/emissive) vs linear NoColorSpace (normal/roughness/metalness/AO). */
+export function ensureMaterialColorSpaces(mat: THREE.MeshStandardMaterial) {
+  if (mat.map && mat.map.colorSpace !== THREE.SRGBColorSpace) {
+    mat.map.colorSpace = THREE.SRGBColorSpace;
+    mat.map.needsUpdate = true;
+  }
+  if (mat.emissiveMap && mat.emissiveMap.colorSpace !== THREE.SRGBColorSpace) {
+    mat.emissiveMap.colorSpace = THREE.SRGBColorSpace;
+    mat.emissiveMap.needsUpdate = true;
+  }
+  if (mat.normalMap && mat.normalMap.colorSpace !== THREE.NoColorSpace) {
+    mat.normalMap.colorSpace = THREE.NoColorSpace;
+    mat.normalMap.needsUpdate = true;
+  }
+  if (mat.roughnessMap && mat.roughnessMap.colorSpace !== THREE.NoColorSpace) {
+    mat.roughnessMap.colorSpace = THREE.NoColorSpace;
+    mat.roughnessMap.needsUpdate = true;
+  }
+  if (mat.metalnessMap && mat.metalnessMap.colorSpace !== THREE.NoColorSpace) {
+    mat.metalnessMap.colorSpace = THREE.NoColorSpace;
+    mat.metalnessMap.needsUpdate = true;
+  }
+  if (mat.aoMap && mat.aoMap.colorSpace !== THREE.NoColorSpace) {
+    mat.aoMap.colorSpace = THREE.NoColorSpace;
+    mat.aoMap.needsUpdate = true;
+  }
 }
 
 export function ensureUv1(geo: THREE.BufferGeometry | null) {
@@ -66,10 +112,21 @@ export const ASSET_PATHS = {
     ramenBowl: '/assets/models/props/ramen_bowl.glb',
   },
   polyhaven: {
-    stool: '/assets/models/polyhaven/bar_chair_round_01/bar_chair_round_01_1k.gltf',
-    lantern: '/assets/models/polyhaven/Lantern_01/Lantern_01_1k.gltf',
-    pot: '/assets/models/polyhaven/ceramic_pot/ceramic_pot_1k.gltf',
-    barrel: '/assets/models/polyhaven/Barrel_01/Barrel_01_1k.gltf',
+    chineseStool: '/assets/models/polyhaven/chinese_stool/chinese_stool.glb',
+    pot: '/assets/models/polyhaven/ceramic_pot/ceramic_pot.glb',
+    barrel: '/assets/models/polyhaven/Barrel_01/Barrel_01.glb',
+    barrelStove: '/assets/models/polyhaven/barrel_stove/barrel_stove.glb',
+    aircon: '/assets/models/polyhaven/exterior_aircon_unit/exterior_aircon_unit.glb',
+    rollerDoor: '/assets/models/polyhaven/rollershutter_door/rollershutter_door.glb',
+    rollerWindow: '/assets/models/polyhaven/rollershutter_window_01/rollershutter_window_01.glb',
+    trashCan: '/assets/models/polyhaven/metal_trash_can/metal_trash_can.glb',
+    manhole: '/assets/models/polyhaven/water_manhole_cover/water_manhole_cover.glb',
+    utilityBox: '/assets/models/polyhaven/utility_box_01/utility_box_01.glb',
+    streetLamp: '/assets/models/polyhaven/street_lamp_01/street_lamp_01.glb',
+    wallLamp: '/assets/models/polyhaven/industrial_wall_lamp/industrial_wall_lamp.glb',
+    plasticCrate: '/assets/models/polyhaven/plastic_crate_01/plastic_crate_01.glb',
+    lpgTank: '/assets/models/polyhaven/small_lpg_tank/small_lpg_tank.glb',
+    chalkboard: '/assets/models/polyhaven/standing_chalkboard_01/standing_chalkboard_01.glb',
   },
   characters: {
     chef: '/assets/models/characters/chef.glb',
@@ -78,6 +135,16 @@ export const ASSET_PATHS = {
     customerC: '/assets/models/characters/customer_c.glb',
     vipCritic: '/assets/models/characters/vip_critic.glb',
     courier: '/assets/models/characters/courier.glb',
+  },
+  customTextures: {
+    norenIndigo: '/assets/textures/custom/noren_indigo.png',
+    lanternWashi: '/assets/textures/custom/lantern_washi.png',
+    ramenTop: '/assets/textures/custom/ramen_top_texture.png',
+    izakayaWindow: '/assets/textures/custom/izakaya_window.png',
+    signRamen: '/assets/textures/custom/sign_ramen.jpg',
+    signYakitori: '/assets/textures/custom/sign_yakitori.jpg',
+    signDumpling: '/assets/textures/custom/sign_dumpling.jpg',
+    signBoba: '/assets/textures/custom/sign_boba.jpg',
   },
   textures: {
     asphalt: '/assets/textures/asphalt',
@@ -101,7 +168,6 @@ export function makeNeonSignTexture(
   ctx.fillStyle = bgColor;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // Outer glowing tube border
   ctx.strokeStyle = glowColor;
   ctx.lineWidth = 10;
   ctx.strokeRect(10, 10, canvas.width - 20, canvas.height - 20);
@@ -109,18 +175,19 @@ export function makeNeonSignTexture(
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.shadowColor = glowColor;
-  ctx.shadowBlur = 18;
+  ctx.shadowBlur = 16;
   ctx.fillStyle = textColor;
   ctx.font = 'bold 78px sans-serif';
   ctx.fillText(title, canvas.width / 2, 78);
 
-  ctx.shadowBlur = 10;
+  ctx.shadowBlur = 8;
   ctx.fillStyle = glowColor;
   ctx.font = '600 28px monospace';
   ctx.fillText(sub, canvas.width / 2, 146);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
   tex.needsUpdate = true;
   return tex;
 }
@@ -147,6 +214,7 @@ export function makeVerticalKanjiTexture(chars: string, bg: string, fg: string, 
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
   tex.needsUpdate = true;
   return tex;
 }
@@ -159,8 +227,8 @@ export function getContactShadowTexture(): THREE.CanvasTexture {
   canvas.height = 128;
   const ctx = canvas.getContext('2d')!;
   const grad = ctx.createRadialGradient(64, 64, 8, 64, 64, 60);
-  grad.addColorStop(0, 'rgba(3, 4, 8, 0.72)');
-  grad.addColorStop(0.55, 'rgba(4, 6, 12, 0.36)');
+  grad.addColorStop(0, 'rgba(3, 4, 8, 0.78)');
+  grad.addColorStop(0.55, 'rgba(4, 6, 12, 0.38)');
   grad.addColorStop(1, 'rgba(4, 6, 12, 0.0)');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 128, 128);
@@ -176,9 +244,9 @@ export function makeSteamPuffTexture(): THREE.CanvasTexture {
   canvas.height = 128;
   const ctx = canvas.getContext('2d')!;
   const grad = ctx.createRadialGradient(64, 64, 6, 64, 64, 62);
-  grad.addColorStop(0, 'rgba(240, 236, 228, 0.72)');
-  grad.addColorStop(0.5, 'rgba(220, 224, 235, 0.28)');
-  grad.addColorStop(1, 'rgba(200, 210, 225, 0.0)');
+  grad.addColorStop(0, 'rgba(235, 232, 224, 0.65)');
+  grad.addColorStop(0.5, 'rgba(210, 216, 228, 0.24)');
+  grad.addColorStop(1, 'rgba(195, 205, 220, 0.0)');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 128, 128);
   const tex = new THREE.CanvasTexture(canvas);
@@ -207,24 +275,47 @@ export function makeFloatingTextTexture(text: string, color: string): THREE.Canv
 }
 
 const _charMatCache = new Map<string, THREE.MeshStandardMaterial>();
-export function cloneCharacterHierarchy(source: THREE.Object3D): THREE.Object3D {
-  const clone = source.clone(true);
+function upgradeCharacterMaterial(src: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
+  // Key by UUID so embedded PNG textures from different characters never collide
+  const key = `${src.uuid}_${src.name}`;
+  let upgraded = _charMatCache.get(key);
+  if (upgraded) return upgraded;
+
+  upgraded = src.clone();
+  // Preserve every embedded PBR PNG texture and color verbatim
+  ensureMaterialColorSpaces(upgraded);
+  upgraded.envMapIntensity = 0.42;
+
+  const lower = (upgraded.name || '').toLowerCase();
+  if (lower.includes('catch')) {
+    upgraded.emissiveIntensity = 0.9;
+  } else {
+    // Subtle cool-blue Fresnel rim so dark silhouettes separate cleanly from brick
+    applyFresnelRimShader(upgraded, '#85b2ff', 0.18);
+  }
+  _charMatCache.set(key, upgraded);
+  return upgraded;
+}
+
+/**
+ * Uses SkeletonUtils.clone so every rigged SkinnedMesh character instance gets its own
+ * independent skeleton hierarchy for clean AnimationMixer playback.
+ */
+export function cloneCharacterHierarchy(source: THREE.Object3D, castShadow = true): THREE.Object3D {
+  const clone = SkeletonUtils.clone(source);
   clone.traverse((child) => {
     if ((child as THREE.Mesh).isMesh) {
       const m = child as THREE.Mesh;
-      m.castShadow = true;
+      m.castShadow = castShadow;
       m.receiveShadow = true;
-      const src = m.material as THREE.MeshStandardMaterial;
-      if (src && src.isMeshStandardMaterial) {
-        const key = `${src.name || src.uuid}_${src.color.getHexString()}`;
-        let upgraded = _charMatCache.get(key);
-        if (!upgraded) {
-          upgraded = src.clone();
-          upgraded.envMapIntensity = 0.48;
-          applyFresnelRimShader(upgraded, '#85b2ff', 0.26);
-          _charMatCache.set(key, upgraded);
-        }
-        m.material = upgraded;
+      if (Array.isArray(m.material)) {
+        m.material = m.material.map((mat) =>
+          (mat as THREE.MeshStandardMaterial)?.isMeshStandardMaterial
+            ? upgradeCharacterMaterial(mat as THREE.MeshStandardMaterial)
+            : mat,
+        );
+      } else if ((m.material as THREE.MeshStandardMaterial)?.isMeshStandardMaterial) {
+        m.material = upgradeCharacterMaterial(m.material as THREE.MeshStandardMaterial);
       }
     }
   });
@@ -232,9 +323,25 @@ export function cloneCharacterHierarchy(source: THREE.Object3D): THREE.Object3D 
 }
 
 export function preloadAllAssets() {
+  useLoader.preload(RGBELoader, ASSET_PATHS.hdri);
   Object.values(ASSET_PATHS.props).forEach((p) => useGLTF.preload(p));
   Object.values(ASSET_PATHS.characters).forEach((p) => useGLTF.preload(p));
-  useGLTF.preload(ASSET_PATHS.polyhaven.stool);
-  useGLTF.preload(ASSET_PATHS.polyhaven.barrel);
-  useGLTF.preload(ASSET_PATHS.polyhaven.pot);
+  // Preload Poly Haven props actively mounted in AlleyEnvironment & AlleySlots
+  [
+    ASSET_PATHS.polyhaven.chineseStool,
+    ASSET_PATHS.polyhaven.barrel,
+    ASSET_PATHS.polyhaven.pot,
+    ASSET_PATHS.polyhaven.barrelStove,
+    ASSET_PATHS.polyhaven.aircon,
+    ASSET_PATHS.polyhaven.rollerDoor,
+    ASSET_PATHS.polyhaven.rollerWindow,
+    ASSET_PATHS.polyhaven.trashCan,
+    ASSET_PATHS.polyhaven.manhole,
+    ASSET_PATHS.polyhaven.utilityBox,
+    ASSET_PATHS.polyhaven.streetLamp,
+    ASSET_PATHS.polyhaven.wallLamp,
+    ASSET_PATHS.polyhaven.plasticCrate,
+    ASSET_PATHS.polyhaven.lpgTank,
+    ASSET_PATHS.polyhaven.chalkboard,
+  ].forEach((p) => useGLTF.preload(p));
 }

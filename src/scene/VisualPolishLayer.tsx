@@ -1,5 +1,5 @@
-import { useEffect } from 'react';
-import { useThree } from '@react-three/fiber';
+import { useEffect, useLayoutEffect } from 'react';
+import { useLoader, useThree } from '@react-three/fiber';
 import {
   Bloom,
   EffectComposer,
@@ -16,9 +16,9 @@ import { useGameStore } from '../sim/store';
 import { ASSET_PATHS } from './assetLoader';
 
 /**
- * VisualPolishLayer — Layer 3 (HDRI PMREM IBL) + Layer 6 (Restrained Post-Processing).
+ * VisualPolishLayer — HDRI PMREM IBL (restrained environmentIntensity=0.28) + Post-Processing.
  * High/Medium run EffectComposer (N8AO + selective mipmapBloom + SMAA + vignette + subtle grain + ACES Filmic).
- * Low/Steam bypass EffectComposer entirely and apply renderer-level ACES Filmic once (never double tone-mapped).
+ * Low/Steam bypass EffectComposer and apply renderer-level ACES Filmic once (never double tone-mapped).
  */
 export function VisualPolishLayer() {
   const { gl, scene } = useThree();
@@ -26,33 +26,24 @@ export function VisualPolishLayer() {
   const steamStripMode = useGameStore((s) => s.steamStripMode);
   const useComposer = !steamStripMode && (qualityTier === 'high' || qualityTier === 'medium');
 
-  // HDRI PMREM Image-Based Lighting
-  useEffect(() => {
-    let disposed = false;
-    let envRT: THREE.WebGLRenderTarget | null = null;
+  // Suspense-backed HDRI load so scene.environment is ready BEFORE Frame 1 shader compilation
+  const hdrTex = useLoader(RGBELoader, ASSET_PATHS.hdri);
+
+  useLayoutEffect(() => {
     const pmrem = new THREE.PMREMGenerator(gl);
     pmrem.compileEquirectangularShader();
+    hdrTex.mapping = THREE.EquirectangularReflectionMapping;
+    const envRT = pmrem.fromEquirectangular(hdrTex);
+    pmrem.dispose();
 
-    const loader = new RGBELoader();
-    loader.load(ASSET_PATHS.hdri, (hdrTex) => {
-      if (disposed) {
-        hdrTex.dispose();
-        return;
-      }
-      hdrTex.mapping = THREE.EquirectangularReflectionMapping;
-      envRT = pmrem.fromEquirectangular(hdrTex);
-      scene.environment = envRT.texture;
-      (scene as THREE.Scene & { environmentIntensity?: number }).environmentIntensity = 0.36;
-      hdrTex.dispose();
-    });
+    scene.environment = envRT.texture;
+    (scene as THREE.Scene & { environmentIntensity?: number }).environmentIntensity = 0.28;
 
     return () => {
-      disposed = true;
-      if (envRT) envRT.dispose();
-      pmrem.dispose();
       scene.environment = null;
+      envRT.dispose();
     };
-  }, [gl, scene]);
+  }, [gl, scene, hdrTex]);
 
   // Prevent double tone mapping: composer applies ACES Filmic on High/Med; renderer applies it on Low/Steam
   useEffect(() => {
@@ -60,8 +51,9 @@ export function VisualPolishLayer() {
     if (useComposer) {
       gl.toneMapping = THREE.NoToneMapping;
     } else {
+      gl.info.autoReset = true;
       gl.toneMapping = THREE.ACESFilmicToneMapping;
-      gl.toneMappingExposure = 1.06;
+      gl.toneMappingExposure = 1.04;
     }
   }, [gl, useComposer]);
 
@@ -69,23 +61,27 @@ export function VisualPolishLayer() {
 
   return (
     <EffectComposer multisampling={0}>
-      <N8AO
-        aoRadius={0.45}
-        intensity={1.05}
-        distanceFalloff={0.8}
-        aoSamples={8}
-        denoiseSamples={4}
-        halfRes={qualityTier === 'medium'}
-      />
+      {qualityTier === 'high' ? (
+        <N8AO
+          aoRadius={0.38}
+          intensity={0.95}
+          distanceFalloff={0.8}
+          aoSamples={4}
+          denoiseSamples={2}
+          halfRes
+        />
+      ) : (
+        <></>
+      )}
       <Bloom
         mipmapBlur
-        luminanceThreshold={1.18}
-        luminanceSmoothing={0.24}
-        intensity={0.48}
+        luminanceThreshold={1.28}
+        luminanceSmoothing={0.22}
+        intensity={0.36}
       />
       <SMAA />
-      <Vignette eskil={false} offset={0.28} darkness={0.36} />
-      <Noise opacity={0.018} />
+      <Vignette eskil={false} offset={0.3} darkness={0.34} />
+      <Noise opacity={0.014} />
       <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
     </EffectComposer>
   );

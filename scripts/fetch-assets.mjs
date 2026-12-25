@@ -118,9 +118,45 @@ async function main() {
   await fetchTextureSet(['weathered_brown_planks', 'dark_wood', 'bamboo_wall'], 'wood');
   await fetchTextureSet(['corrugated_iron_02', 'corrugated_iron', 'corrugated_iron_03'], 'metal');
 
-  const models = ['bar_chair_round_01', 'Lantern_01', 'ceramic_pot', 'Barrel_01'];
+  const models = [
+    'bar_chair_round_01',
+    'Lantern_01',
+    'ceramic_pot',
+    'Barrel_01',
+    'exterior_aircon_unit',
+    'rollershutter_door',
+    'rollershutter_window_01',
+    'metal_trash_can',
+    'water_manhole_cover',
+    'utility_box_01',
+    'street_lamp_01',
+    'industrial_wall_lamp',
+    'modular_metal_gutter',
+    'chinese_stool',
+    'brass_pan_01',
+    'pot_enamel_01',
+    'plastic_crate_01',
+    'small_lpg_tank',
+    'standing_chalkboard_01',
+    'barrel_stove',
+  ];
   for (const id of models) {
+    const modelDir = path.join(OUT_DIR, 'models', 'polyhaven', id);
     try {
+      const existing = await fs.readdir(modelDir).catch(() => []);
+      const gltfName = existing.find((f) => f.endsWith('.gltf'));
+      if (gltfName) {
+        CREDITS.push({
+          type: '3D Model (glTF)',
+          name: id,
+          path: `public/assets/models/polyhaven/${id}/${gltfName}`,
+          source: `https://polyhaven.com/a/${id}`,
+          license: 'CC0',
+          bytes: 0,
+        });
+        console.log(`[MODEL] Cached ${id}/${gltfName}, skipping download.`);
+        continue;
+      }
       await fetchGltfModel(id);
     } catch (err) {
       console.warn(`  ! Failed to download ${id}: ${err.message}`);

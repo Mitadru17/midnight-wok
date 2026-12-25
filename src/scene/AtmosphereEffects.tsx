@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { SLOT_ITEMS, SLOT_POSITIONS } from '../sim/data';
@@ -6,15 +6,15 @@ import { useGameStore } from '../sim/store';
 import { makeSteamPuffTexture } from './assetLoader';
 
 /**
- * AtmosphereEffects — instanced slanted rain, expanding puddle ripples,
- * and soft rising steam plumes over active woks/steamers.
+ * AtmosphereEffects — crisp subtle angled rain streaks, restrained concentric puddle
+ * ripples, and soft billowing steam plumes rising directly above every cooking wok.
  */
 export function AtmosphereEffects() {
   const qualityTier = useGameStore((s) => s.qualityTier);
   const steamStripMode = useGameStore((s) => s.steamStripMode);
   const slots = useGameStore((s) => s.slots);
 
-  const rainCount = steamStripMode ? 180 : qualityTier === 'high' ? 800 : qualityTier === 'medium' ? 450 : 200;
+  const rainCount = steamStripMode ? 180 : qualityTier === 'high' ? 760 : qualityTier === 'medium' ? 420 : 190;
   const rainRef = useRef<THREE.InstancedMesh>(null);
   const rippleRef = useRef<THREE.InstancedMesh>(null);
   const steamGroupRef = useRef<THREE.Group>(null);
@@ -22,103 +22,59 @@ export function AtmosphereEffects() {
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const steamTex = useMemo(() => makeSteamPuffTexture(), []);
 
+  useEffect(() => {
+    return () => {
+      steamTex.dispose();
+    };
+  }, [steamTex]);
+
   const rainSeeds = useMemo(() => {
-    return Array.from({ length: 800 }).map((_, i) => ({
+    return Array.from({ length: 760 }).map((_, i) => ({
       x: ((i * 73.13) % 9.0) - 4.5,
       y: (i * 11.7) % 10.5,
       z: ((i * 29.41) % 28.0) - 14.0,
-      speed: 9.5 + (i % 5) * 1.35,
+      speed: 9.8 + (i % 5) * 1.3,
     }));
   }, []);
 
   const rippleSeeds = useMemo(() => {
-    return Array.from({ length: 18 }).map((_, i) => ({
+    return Array.from({ length: 16 }).map((_, i) => ({
       x: ((i * 3.17) % 5.0) - 2.5,
       z: ((i * 5.71) % 22.0) - 11.0,
       phase: (i * 0.43) % 1.0,
     }));
   }, []);
 
-  const activeStallPositions = useMemo(() => {
+  // Exact world coordinates of every active cooking wok (local wok [0.55, 1.02, 0.02])
+  const activeWokPositions = useMemo(() => {
     return slots
       .filter((s) => s.itemType && SLOT_ITEMS[s.itemType].kind === 'cooking')
-      .map((s) => SLOT_POSITIONS[s.index]);
+      .map((s) => {
+        const pos = SLOT_POSITIONS[s.index];
+        const sideDir = pos.side === 'left' ? 1 : -1;
+        return {
+          key: s.index,
+          x: pos.x + sideDir * 0.02,
+          z: pos.z - sideDir * 0.55,
+        };
+      });
   }, [slots]);
-
-  const causticMat = useMemo(() => {
-    return new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      uniforms: {
-        uTime: { value: 0 },
-      },
-      vertexShader: /* glsl */ `
-        varying vec3 vWorld;
-        void main() {
-          vec4 wp = modelMatrix * vec4(position, 1.0);
-          vWorld = wp.xyz;
-          gl_Position = projectionMatrix * viewMatrix * wp;
-        }
-      `,
-      fragmentShader: /* glsl */ `
-        uniform float uTime;
-        varying vec3 vWorld;
-        float hash21(vec2 p) {
-          return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
-        }
-        float vnoise(vec2 p) {
-          vec2 i = floor(p);
-          vec2 f = fract(p);
-          f = f * f * (3.0 - 2.0 * f);
-          return mix(
-            mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),
-            mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x),
-            f.y
-          );
-        }
-        float fbm(vec2 p) {
-          float v = 0.0;
-          float a = 0.5;
-          for (int i = 0; i < 3; i++) {
-            v += a * vnoise(p);
-            p *= 2.05;
-            a *= 0.5;
-          }
-          return v;
-        }
-        void main() {
-          vec2 p = vWorld.xz;
-          float f1 = fbm(p * 1.15 + vec2(uTime * 0.16, -uTime * 0.12));
-          float f2 = fbm(p * 1.35 + vec2(-uTime * 0.14, uTime * 0.11) + vec2(4.2, 1.7));
-          float filament = pow(clamp(1.0 - abs(f1 - f2) * 3.2, 0.0, 1.0), 5.0);
-          float puddleMask = smoothstep(0.46, 0.66, fbm(p * 0.24));
-          float edgeFade = 1.0 - smoothstep(0.8, 2.8, abs(p.x));
-          float warmMix = smoothstep(0.3, 0.7, vnoise(vec2(p.y * 0.28, p.x * 0.18)));
-          vec3 col = mix(vec3(0.36, 0.64, 0.96), vec3(1.0, 0.64, 0.3), warmMix);
-          float alpha = filament * puddleMask * edgeFade * 0.08;
-          gl_FragColor = vec4(col, alpha);
-        }
-      `,
-    });
-  }, []);
 
   useFrame(({ clock }, delta) => {
     const dt = Math.min(delta, 0.08);
     const t = clock.getElapsedTime();
-    causticMat.uniforms.uTime.value = t;
 
     if (rainRef.current) {
       for (let i = 0; i < rainCount; i++) {
         const rs = rainSeeds[i];
         rs.y -= rs.speed * dt;
-        rs.x += 0.72 * dt;
+        rs.x += 0.68 * dt;
         if (rs.y < 0) {
           rs.y = 10.2;
           rs.x = ((i * 73.13 + t) % 9.0) - 4.5;
         }
         dummy.position.set(rs.x, rs.y, rs.z);
-        dummy.rotation.set(0, 0, -0.075);
+        dummy.rotation.set(0, 0, -0.072);
         dummy.scale.set(1, 1, 1);
         dummy.updateMatrix();
         rainRef.current.setMatrixAt(i, dummy.matrix);
@@ -129,9 +85,9 @@ export function AtmosphereEffects() {
     if (rippleRef.current) {
       for (let i = 0; i < rippleSeeds.length; i++) {
         const rp = rippleSeeds[i];
-        const p = (t * 0.65 + rp.phase) % 1.0;
-        const scale = 0.25 + p * 1.6;
-        dummy.position.set(rp.x, 0.018, rp.z);
+        const p = (t * 0.62 + rp.phase) % 1.0;
+        const scale = 0.22 + p * 1.45;
+        dummy.position.set(rp.x, 0.008, rp.z);
         dummy.rotation.set(-Math.PI / 2, 0, 0);
         dummy.scale.set(scale, scale, 1);
         dummy.updateMatrix();
@@ -142,50 +98,43 @@ export function AtmosphereEffects() {
 
     if (steamGroupRef.current) {
       steamGroupRef.current.children.forEach((child, idx) => {
-        const p = (t * 0.42 + (idx % 4) * 0.25) % 1.0;
-        child.position.y = 1.25 + p * 1.45;
-        const s = 0.42 + p * 0.85;
+        const p = (t * 0.38 + (idx % 4) * 0.25) % 1.0;
+        child.position.y = 1.38 + p * 1.32;
+        const s = 0.38 + p * 0.72;
         child.scale.set(s, s, 1);
         const spr = child as THREE.Sprite;
-        (spr.material as THREE.SpriteMaterial).opacity = Math.sin(p * Math.PI) * 0.34;
+        (spr.material as THREE.SpriteMaterial).opacity = Math.sin(p * Math.PI) * 0.22;
       });
     }
   });
 
   return (
     <group name="atmosphere_effects">
-      {/* High-tier only: animated dual counter-scrolling puddle caustics (dropped first in Medium) */}
-      {qualityTier === 'high' && !steamStripMode && (
-        <mesh position={[0, 0.009, 0]} rotation={[-Math.PI / 2, 0, 0]} material={causticMat}>
-          <planeGeometry args={[6.8, 30]} />
-        </mesh>
-      )}
-
-      {/* Instanced rain streaks */}
+      {/* Crisp subtle angled rain streaks */}
       <instancedMesh ref={rainRef} args={[undefined, undefined, rainCount]} frustumCulled={false}>
-        <boxGeometry args={[0.0055, 0.52, 0.0055]} />
-        <meshBasicMaterial color="#a8c9f0" transparent opacity={0.22} depthWrite={false} />
+        <boxGeometry args={[0.004, 0.48, 0.004]} />
+        <meshBasicMaterial color="#9fc2ed" transparent opacity={0.14} depthWrite={false} />
       </instancedMesh>
 
-      {/* Expanding puddle ripple rings */}
+      {/* Delicate concentric puddle ripple rings */}
       <instancedMesh ref={rippleRef} args={[undefined, undefined, rippleSeeds.length]}>
-        <ringGeometry args={[0.14, 0.175, 18]} />
-        <meshBasicMaterial color="#a8c7e8" transparent opacity={0.28} depthWrite={false} />
+        <ringGeometry args={[0.14, 0.156, 20]} />
+        <meshBasicMaterial color="#7da2c9" transparent opacity={0.09} depthWrite={false} />
       </instancedMesh>
 
-      {/* Soft rising steam plumes above every active cooking stall */}
+      {/* Soft rising steam plumes directly above every active cooking wok */}
       <group ref={steamGroupRef}>
-        {activeStallPositions.map((pos, sIdx) =>
+        {activeWokPositions.map((wp) =>
           [0, 1, 2, 3].map((pIdx) => (
             <sprite
-              key={`${sIdx}_${pIdx}`}
+              key={`${wp.key}_${pIdx}`}
               position={[
-                pos.x * 0.85 + Math.sin(pIdx * 2.3) * 0.22,
-                1.4,
-                pos.z + Math.cos(pIdx * 1.9) * 0.22,
+                wp.x + Math.sin(pIdx * 2.3) * 0.12,
+                1.48,
+                wp.z + Math.cos(pIdx * 1.9) * 0.12,
               ]}
             >
-              <spriteMaterial map={steamTex} transparent opacity={0.28} depthWrite={false} />
+              <spriteMaterial map={steamTex} transparent opacity={0.22} depthWrite={false} />
             </sprite>
           )),
         )}

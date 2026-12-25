@@ -4,11 +4,16 @@
   --font-display: "Instrument Serif", Georgia, serif;
   --font-sans: "Inter", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
-  --color-obsidian: #0c0c10;
+  --color-obsidian: #0e0b0f;
+  --color-sumi: #1c1316;
+  --color-gold: #ffb460;
+  --color-gold-bright: #ffd089;
+  --color-vermilion: #d9463c;
   --color-amber-lantern: #ff9f43;
-  --color-vermilion: #ff4d4f;
-  --color-jade: #2ed573;
-  --color-receipt: #f7f3e8;
+  --color-jade: #38d980;
+  --color-receipt: #f7f2e5;
+  --color-ivory: #f6efe4;
+  --color-parchment: #cec0ae;
 }
 
 * {
@@ -23,36 +28,132 @@ body,
   margin: 0;
   padding: 0;
   overflow: hidden;
-  background: #08090e;
+  background: #08070a;
   font-family: var(--font-sans);
+  color: #f6efe4;
 }
 
-.hud-panel {
-  background: rgba(12, 12, 16, 0.84);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 159, 67, 0.2);
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+/* Legacy alias kept sleek for toasts/shared overlays */
+.hud-panel,
+.lacquer-panel {
+  background: linear-gradient(168deg, rgba(28, 19, 22, 0.93) 0%, rgba(14, 11, 15, 0.96) 100%);
+  border: 1px solid rgba(255, 180, 96, 0.28);
+  box-shadow:
+    0 12px 34px rgba(0, 0, 0, 0.52),
+    inset 0 1px 0 rgba(255, 222, 173, 0.12),
+    inset 0 0 0 1px rgba(255, 180, 96, 0.06);
+}
+
+.lacquer-modal {
+  position: relative;
+  background: linear-gradient(168deg, rgba(28, 19, 22, 0.96) 0%, rgba(14, 11, 15, 0.98) 100%);
+  border: 1px solid rgba(255, 180, 96, 0.34);
+  box-shadow:
+    0 32px 80px rgba(0, 0, 0, 0.72),
+    0 0 0 1px rgba(10, 6, 8, 0.9),
+    0 0 0 2px rgba(255, 180, 96, 0.14),
+    inset 0 1px 0 rgba(255, 224, 178, 0.18),
+    inset 0 -1px 0 rgba(255, 140, 70, 0.08);
+}
+
+/* Subtle warm washi paper-grain sheen overlay */
+.lacquer-modal::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0.055;
+  background-image:
+    radial-gradient(rgba(255, 214, 165, 0.45) 0.5px, transparent 0.5px),
+    radial-gradient(rgba(255, 159, 67, 0.25) 0.5px, transparent 0.5px);
+  background-size: 16px 16px, 24px 24px;
+  background-position: 0 0, 9px 11px;
+}
+
+/* Carved vermilion top lacquer rim */
+.lacquer-accent-bar {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(217, 70, 60, 0.85) 18%,
+    rgba(255, 180, 96, 0.95) 50%,
+    rgba(217, 70, 60, 0.85) 82%,
+    transparent 100%
+  );
+  box-shadow: 0 0 14px rgba(255, 130, 60, 0.55);
+}
+
+/* Crimson Japanese hanko seal stamp */
+.hanko-seal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.35rem;
+  height: 2.35rem;
+  border-radius: 0.45rem;
+  background: linear-gradient(155deg, #c73c33 0%, #8f211c 100%);
+  border: 1.5px solid rgba(255, 224, 194, 0.45);
+  box-shadow:
+    0 4px 12px rgba(185, 42, 34, 0.42),
+    inset 0 0 0 2px rgba(84, 14, 10, 0.4);
+  color: #fdebd3;
+  font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", Georgia, serif;
+  font-weight: 700;
+  font-size: 1.25rem;
+  line-height: 1;
+  transform: rotate(-3deg);
+  flex-shrink: 0;
+  user-select: none;
+}
+
+.lacquer-card {
+  background: rgba(255, 238, 214, 0.035);
+  border: 1px solid rgba(255, 180, 96, 0.14);
+  transition: border-color 140ms ease, background-color 140ms ease, transform 120ms ease;
+}
+
+.lacquer-card-interactive:hover:not(:disabled) {
+  background: rgba(255, 180, 96, 0.09);
+  border-color: rgba(255, 180, 96, 0.45);
+}
+
+.lacquer-card-interactive:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+/* Alley street blueprint divider pattern */
+.alley-road-strip {
+  background-image: linear-gradient(
+    to bottom,
+    rgba(255, 180, 96, 0.35) 0%,
+    rgba(255, 180, 96, 0.35) 45%,
+    transparent 45%,
+    transparent 100%
+  );
+  background-size: 2px 14px;
+  background-repeat: repeat-y;
+  background-position: center;
 }
 
 .receipt-paper {
-  background: #f7f3e8;
-  color: #1a1917;
+  background: linear-gradient(180deg, #faf6ea 0%, #f3ecda 100%);
+  color: #1c1816;
   font-family: var(--font-mono);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 180, 96, 0.22);
 }
 
 .receipt-edge-top {
-  background: linear-gradient(135deg, transparent 50%, #f7f3e8 50%),
-    linear-gradient(225deg, transparent 50%, #f7f3e8 50%);
+  background: linear-gradient(135deg, transparent 50%, #faf6ea 50%),
+    linear-gradient(225deg, transparent 50%, #faf6ea 50%);
   background-size: 16px 12px;
   background-repeat: repeat-x;
   height: 12px;
 }
 
 .receipt-edge-bottom {
-  background: linear-gradient(45deg, transparent 50%, #f7f3e8 50%),
-    linear-gradient(315deg, transparent 50%, #f7f3e8 50%);
+  background: linear-gradient(45deg, transparent 50%, #f3ecda 50%),
+    linear-gradient(315deg, transparent 50%, #f3ecda 50%);
   background-size: 16px 12px;
   background-repeat: repeat-x;
   height: 12px;
@@ -62,28 +163,70 @@ body,
   font-variant-numeric: tabular-nums;
 }
 
-/* Custom slim scrollbars for drawers */
+/* Custom warm-gold slim scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: rgba(255, 255, 255, 0.03);
+  background: rgba(255, 224, 178, 0.03);
+  border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 159, 67, 0.28);
-  border-radius: 3px;
+  background: rgba(255, 180, 96, 0.28);
+  border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 159, 67, 0.5);
+  background: rgba(255, 180, 96, 0.55);
+}
+
+@keyframes modal-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.94) translateY(12px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.animate-modal-pop {
+  animation: modal-pop 200ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes backdrop-fade {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.animate-backdrop-fade {
+  animation: backdrop-fade 160ms ease-out forwards;
+}
+
+@keyframes mutate-glow {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.42), inset 0 0 12px rgba(250, 204, 21, 0.14);
+  }
+  50% {
+    box-shadow: 0 0 14px 2px rgba(250, 204, 21, 0.36), inset 0 0 18px rgba(250, 204, 21, 0.24);
+  }
+}
+
+.animate-mutate-glow {
+  animation: mutate-glow 1.9s ease-in-out infinite;
 }
 
 @keyframes pulse-lantern {
   0%, 100% {
-    box-shadow: 0 0 0 0 rgba(255, 159, 67, 0.45);
+    box-shadow: 0 0 0 0 rgba(255, 159, 67, 0.48);
   }
   50% {
-    box-shadow: 0 0 18px 4px rgba(255, 159, 67, 0.35);
+    box-shadow: 0 0 20px 4px rgba(255, 159, 67, 0.38);
   }
 }
 
@@ -93,15 +236,15 @@ body,
 
 @keyframes slide-up-receipt {
   0% {
-    transform: translateY(48px);
+    transform: translateY(44px) scale(0.96);
     opacity: 0;
   }
   100% {
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
     opacity: 1;
   }
 }
 
 .animate-slide-up-receipt {
-  animation: slide-up-receipt 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: slide-up-receipt 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }

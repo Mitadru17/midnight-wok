@@ -2,6 +2,7 @@
 Midnight Wok — Phase 5 Core QA End-to-End Verification Script (Headless Chromium + SwiftShader WebGL2)
 Runs against `vite preview` serving the production `dist/` bundle.
 """
+import re
 import subprocess
 import sys
 import time
@@ -32,6 +33,7 @@ def main():
     )
     console_errors = []
     page_errors = []
+    failed_requests = []
 
     try:
         if not wait_for_server():
@@ -49,6 +51,31 @@ def main():
                 ],
             )
             page = browser.new_page(viewport={"width": 1280, "height": 720})
+            page.set_default_timeout(60000)
+            page.add_init_script("""() => {
+                const origRAF = window.requestAnimationFrame.bind(window);
+                const origCAF = window.cancelAnimationFrame.bind(window);
+                const timerIds = new Set();
+                window.__QA_THROTTLE_RAF__ = false;
+                window.requestAnimationFrame = (cb) => {
+                    if (!window.__QA_THROTTLE_RAF__) return origRAF(cb);
+                    const id = window.setTimeout(() => {
+                        timerIds.delete(id);
+                        cb(performance.now());
+                    }, 250);
+                    timerIds.add(id);
+                    return id;
+                };
+                window.cancelAnimationFrame = (id) => {
+                    if (timerIds.has(id)) {
+                        timerIds.delete(id);
+                        window.clearTimeout(id);
+                    } else {
+                        origCAF(id);
+                    }
+                };
+            }""")
+            page.route(re.compile(r"fonts\.(googleapis|gstatic)\.com"), lambda r: r.abort())
             page.on(
                 "console",
                 lambda msg: console_errors.append(msg.text)
@@ -56,25 +83,58 @@ def main():
                 else None,
             )
             page.on("pageerror", lambda err: page_errors.append(str(err)))
+            page.on(
+                "requestfailed",
+                lambda req: failed_requests.append((req.url, req.failure or "failed")),
+            )
 
             print("[1/7] Loading built Midnight Wok app...")
-            page.goto(URL, wait_until="networkidle", timeout=30000)
-            page.wait_for_selector("canvas", timeout=15000)
-            page.wait_for_timeout(1800)
+            page.goto(URL, wait_until="networkidle", timeout=45000)
+            page.wait_for_selector("canvas", timeout=30000)
+            page.wait_for_function(
+                "() => window.__MIDNIGHT_WOK_DEBUG__ && window.__MIDNIGHT_WOK_DEBUG__.getRenderStats().geometries > 40",
+                timeout=45000,
+            )
+            page.evaluate("""() => new Promise(resolve => {
+                let n = 0;
+                const step = () => {
+                    if (++n >= 3) resolve();
+                    else requestAnimationFrame(step);
+                };
+                requestAnimationFrame(step);
+            })""")
 
             # Verify canvas size & WebGL context non-blank
             canvas_info = page.evaluate("""() => {
                 const c = document.querySelector('canvas');
-                return { w: c?.width || 0, h: c?.height || 0, hasDebug: !!window.__MIDNIGHT_WOK_DEBUG__ };
+                return {
+                    w: c?.width || 0,
+                    h: c?.height || 0,
+                    hasDebug: !!window.__MIDNIGHT_WOK_DEBUG__,
+                    stats: window.__MIDNIGHT_WOK_DEBUG__?.getRenderStats() || null,
+                };
             }""")
             assert canvas_info["w"] > 200 and canvas_info["h"] > 200, f"Invalid canvas size: {canvas_info}"
             assert canvas_info["hasDebug"], "Debug hook missing!"
-            print(f"  OK: Canvas {canvas_info['w']}x{canvas_info['h']} mounted with debug hook")
+            stats = canvas_info["stats"]
+            print(
+                f"  OK: Canvas {canvas_info['w']}x{canvas_info['h']} mounted | "
+                f"calls={stats['calls']} tris={stats['triangles']} "
+                f"geoms={stats['geometries']} tex={stats['textures']} programs={stats['programs']}"
+            )
 
-            # Verify non-blank pixels via screenshot luminance variance
+            # Verify non-blank pixels via screenshot luminance variance on default HIGH quality
             shot = page.screenshot(animations="disabled", timeout=90000)
             assert len(shot) > 15000, f"Screenshot suspiciously small ({len(shot)} bytes — blank canvas?)"
-            print(f"  OK: First rendered frame captured ({len(shot)} bytes)")
+            print(f"  OK: First rendered frame captured on HIGH quality ({len(shot)} bytes)")
+
+            # Flip gated rAF throttle strictly after [1/7] HIGH render verification
+            # so continuous software WebGL2 frames never starve Chromium's click ACK during [2/7]-[6/7]
+            page.evaluate("""() => {
+                window.__QA_THROTTLE_RAF__ = true;
+                window.__MIDNIGHT_WOK_DEBUG__.setQuality('low');
+            }""")
+            page.wait_for_timeout(500)
 
             # [2/7] Spice Lab E2E: Charcoal Skewers -> Black Garlic -> Sichuan Peppercorn -> Mala Trance
             print("[2/7] Testing Spice Lab mutation chain & stall assignment...")
@@ -95,6 +155,9 @@ def main():
 
             # [3/7] Alley Build & Adjacency Synergy (+60% Drink Upsell)
             print("[3/7] Testing Alley Build placement & +60% Drink Upsell synergy...")
+            # Close centered Spice Lab modal before clicking TopHud Settings
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(200)
             # Open Settings fast-test to grant cash cleanly so we can build drink_bar in Slot #2 (index 1)
             page.locator("button[title='Settings & Fast-Test Tools']").click()
             page.wait_for_timeout(200)
@@ -144,7 +207,7 @@ def main():
             assert "Resuming Rush" in page.locator("body").inner_text(), "Resume countdown missing on tab return!"
             page.wait_for_function(
                 "() => !window.__MIDNIGHT_WOK_DEBUG__.getState().vipRushPaused",
-                timeout=12000,
+                timeout=30000,
             )
             page.evaluate("() => window.__MIDNIGHT_WOK_DEBUG__.finishVipRush()")
             page.wait_for_timeout(250)
@@ -180,14 +243,28 @@ def main():
             print("[7/7] Checking console and runtime error log...")
             browser.close()
 
-        # Filter out benign external font load hiccups if offline
+        # Only filter external Google Fonts CDN proxy cert errors; strictly fail on any local/asset/WebGL/JS error
+        non_font_failed_reqs = [
+            (u, reason) for u, reason in failed_requests
+            if "fonts.googleapis.com" not in u and "fonts.gstatic.com" not in u
+        ]
+        only_fonts_failed_net = bool(failed_requests) and not non_font_failed_reqs
         real_console_errors = [
             e for e in console_errors
-            if "fonts.googleapis.com" not in e and "fonts.gstatic.com" not in e
+            if "fonts.googleapis.com" not in e
+            and "fonts.gstatic.com" not in e
+            and not (
+                only_fonts_failed_net
+                and e in (
+                    "Failed to load resource: net::ERR_CERT_AUTHORITY_INVALID",
+                    "Failed to load resource: net::ERR_FAILED",
+                )
+            )
         ]
+        assert not non_font_failed_reqs, f"Non-font failed requests: {non_font_failed_reqs}"
         assert not page_errors, f"Uncaught page errors: {page_errors}"
         assert not real_console_errors, f"Console/WebGL errors detected: {real_console_errors}"
-        print("\n✅ PHASE 5 CORE QA PASSED 100% — Zero console/page/WebGL errors!")
+        print("\n✅ MIDNIGHT WOK v2 CORE QA PASSED 100% — Zero local/asset/page/WebGL errors!")
 
     finally:
         proc.terminate()

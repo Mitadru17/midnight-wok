@@ -46,26 +46,26 @@ export function AlleyCanvas() {
           antialias: !steamStripMode,
           powerPreference: 'high-performance',
           toneMapping: THREE.ACESFilmicToneMapping,
-          toneMappingExposure: 1.06,
+          toneMappingExposure: 1.04,
           outputColorSpace: THREE.SRGBColorSpace,
         }}
         onCreated={({ gl }) => {
           gl.shadowMap.type = THREE.PCFSoftShadowMap;
         }}
       >
-        <color attach="background" args={['#090e1c']} />
-        <fogExp2 attach="fog" args={['#090e1c', 0.030]} />
+        <color attach="background" args={['#070c17']} />
+        <fogExp2 attach="fog" args={['#070c17', 0.025]} />
         <SteamFrameThrottler active={steamStripMode} />
 
-        {/* Layer 3+4: Moody midnight three-point contrast + tight PCFSoft shadow frustum */}
-        <hemisphereLight args={['#4b72bd', '#4f2c18', 0.38]} />
+        {/* Moody midnight three-point contrast + soft directional moonlight shadows */}
+        <hemisphereLight args={['#4268ad', '#3b2112', 0.42]} />
         <directionalLight
           position={[5.5, 13.5, 9]}
-          intensity={0.88}
-          color="#8ab3ff"
+          intensity={0.92}
+          color="#8db8ff"
           castShadow
-          shadow-mapSize-width={qualityTier === 'high' ? 2048 : qualityTier === 'medium' ? 1024 : 512}
-          shadow-mapSize-height={qualityTier === 'high' ? 2048 : qualityTier === 'medium' ? 1024 : 512}
+          shadow-mapSize-width={qualityTier === 'high' ? 1024 : 512}
+          shadow-mapSize-height={qualityTier === 'high' ? 1024 : 512}
           shadow-camera-left={-10}
           shadow-camera-right={10}
           shadow-camera-top={15}
@@ -75,11 +75,10 @@ export function AlleyCanvas() {
           shadow-bias={-0.0004}
           shadow-normalBias={0.025}
         />
-        <pointLight position={[-1.4, 2.7, -9.2]} intensity={8.8} distance={11} decay={2} color="#ff9642" />
-        <pointLight position={[1.4, 2.8, -5.0]} intensity={7.2} distance={11} decay={2} color="#ff6a30" />
-        <pointLight position={[-1.3, 2.7, 1.8]} intensity={6.8} distance={11} decay={2} color="#ff9642" />
-        <pointLight position={[1.2, 2.6, 6.8]} intensity={6.5} distance={11} decay={2} color="#68bdff" />
-        <pointLight position={[0, 1.6, -1.5]} intensity={2.6} distance={14} decay={2} color="#ffb270" />
+        {/* Balanced corridor lights (3 lights for ~33% cheaper PBR lighting with rich warm/cool contrast) */}
+        <pointLight position={[-1.5, 2.75, -9.2]} intensity={6.5} distance={13} decay={2} color="#ff9642" />
+        <pointLight position={[1.5, 2.8, -3.5]} intensity={5.8} distance={13} decay={2} color="#ff7638" />
+        <pointLight position={[-1.2, 2.75, 4.2]} intensity={5.2} distance={13} decay={2} color="#6ab8ff" />
 
         <Suspense fallback={null}>
           <VisualPolishLayer />

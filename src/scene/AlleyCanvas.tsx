@@ -1,12 +1,14 @@
-import { Suspense, useEffect } from 'react';
+import { Suspense, useEffect, useRef } from 'react';
 import { Canvas, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
+import { playerInput } from '../sim/playerInput';
 import { useGameStore } from '../sim/store';
 import { AlleyEnvironment } from './AlleyEnvironment';
 import { AlleySlots } from './AlleySlots';
 import { AtmosphereEffects } from './AtmosphereEffects';
 import { CameraRig, CAMERA_PRESETS } from './CameraRig';
 import { LivingAlleyNPCs } from './LivingAlleyNPCs';
+import { PlayerAvatar } from './PlayerAvatar';
 import { VisualPolishLayer } from './VisualPolishLayer';
 import { preloadAllAssets } from './assetLoader';
 
@@ -27,6 +29,56 @@ export function AlleyCanvas() {
   const qualityTier = useGameStore((s) => s.qualityTier);
   const steamStripMode = useGameStore((s) => s.steamStripMode);
 
+  // Multi-touch camera orbit & two-finger pinch-to-zoom (isolated from thumbstick/buttons via stopPropagation)
+  const touchesRef = useRef<Map<number, { x: number; y: number }>>(new Map());
+  const pinchDistRef = useRef<number | null>(null);
+
+  const canTouchCamera = () => {
+    const s = useGameStore.getState();
+    return s.cameraPreset === 'play' && !s.activeDrawer && !s.vipRush.active && !s.steamStripMode && !s.pendingReceipt;
+  };
+
+  const handleTouchPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== 'touch' || !canTouchCamera()) return;
+    touchesRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (touchesRef.current.size === 2) {
+      const pts = Array.from(touchesRef.current.values());
+      pinchDistRef.current = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+    }
+  };
+
+  const handleTouchPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== 'touch' || !touchesRef.current.has(e.pointerId)) return;
+    if (!canTouchCamera()) {
+      touchesRef.current.clear();
+      pinchDistRef.current = null;
+      return;
+    }
+    const prev = touchesRef.current.get(e.pointerId)!;
+    const dx = e.clientX - prev.x;
+    const dy = e.clientY - prev.y;
+    touchesRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (touchesRef.current.size === 1) {
+      playerInput.addCameraDelta(-dx * 0.0065, dy * 0.0055);
+    } else if (touchesRef.current.size >= 2) {
+      const pts = Array.from(touchesRef.current.values());
+      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      if (pinchDistRef.current !== null) {
+        playerInput.addZoomDelta((pinchDistRef.current - dist) * 0.015);
+      }
+      pinchDistRef.current = dist;
+    }
+  };
+
+  const handleTouchPointerEnd = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== 'touch') return;
+    touchesRef.current.delete(e.pointerId);
+    if (touchesRef.current.size < 2) {
+      pinchDistRef.current = null;
+    }
+  };
+
   const dpr: number | [number, number] = steamStripMode
     ? 0.75
     : qualityTier === 'high'
@@ -36,12 +88,18 @@ export function AlleyCanvas() {
         : 1;
 
   return (
-    <div className="fixed inset-0 z-0">
+    <div
+      className="fixed inset-0 z-0 canvas-touch-lock"
+      onPointerDown={handleTouchPointerDown}
+      onPointerMove={handleTouchPointerMove}
+      onPointerUp={handleTouchPointerEnd}
+      onPointerCancel={handleTouchPointerEnd}
+    >
       <Canvas
         shadows
         frameloop={steamStripMode ? 'demand' : 'always'}
         dpr={dpr}
-        camera={{ position: CAMERA_PRESETS.overview.pos, fov: 46, near: 0.15, far: 90 }}
+        camera={{ position: CAMERA_PRESETS.play.pos, fov: 48, near: 0.15, far: 90 }}
         gl={{
           antialias: !steamStripMode,
           powerPreference: 'high-performance',
@@ -85,6 +143,7 @@ export function AlleyCanvas() {
           <AlleyEnvironment />
           <AlleySlots />
           <LivingAlleyNPCs />
+          <PlayerAvatar />
           <AtmosphereEffects />
         </Suspense>
 

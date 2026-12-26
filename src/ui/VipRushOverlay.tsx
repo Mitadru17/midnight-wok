@@ -82,10 +82,13 @@ export function VipRushOverlay() {
       )}
 
       {/* Bottom-Anchored Non-Obstructive Burner Controls */}
-      <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 w-[570px] max-w-[calc(100vw-24px)] lacquer-modal rounded-2xl overflow-hidden pointer-events-auto animate-modal-pop">
+      <div
+        style={{ bottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
+        className="fixed left-1/2 -translate-x-1/2 z-30 w-[min(570px,calc(100vw-16px))] lacquer-modal rounded-2xl overflow-hidden pointer-events-auto animate-modal-pop"
+      >
         <div className="h-[2.5px] w-full lacquer-accent-bar" />
-        <div className="p-4">
-          <div className="flex items-center justify-between gap-3 mb-3">
+        <div className="p-3 sm:p-4">
+          <div className="flex items-center justify-between gap-3 mb-2.5 sm:mb-3">
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <span
@@ -98,30 +101,30 @@ export function VipRushOverlay() {
                 >
                   {critic.badge}
                 </span>
-                <span className="font-display text-2xl leading-none text-[#faf3e6] truncate">
+                <span className="font-display text-xl sm:text-2xl leading-none text-[#faf3e6] truncate">
                   {critic.title}
                 </span>
               </div>
-              <div className="text-[11px] font-mono text-[#cec0ae] mt-1 truncate">
+              <div className="text-[10px] sm:text-[11px] font-mono text-[#cec0ae] mt-1 truncate">
                 ORDER: {BASE_DISHES[rush.targetDishId].name} ·{' '}
                 {rush.targetTraits.map((t) => TRAITS[t].name).join(' + ')}
               </div>
             </div>
 
             <div className="text-right font-mono tabular-nums shrink-0">
-              <div className="text-2xl font-bold leading-none text-[#ffd089]">
+              <div className="text-xl sm:text-2xl font-bold leading-none text-[#ffd089]">
                 {rush.timeRemainingSec.toFixed(1)}s
               </div>
-              <div className="text-xs font-semibold text-[#5ef29d] mt-1">
+              <div className="text-[11px] sm:text-xs font-semibold text-[#5ef29d] mt-1">
                 {rush.multiplier.toFixed(2)}× · {Math.round(rush.score)} PTS
               </div>
             </div>
           </div>
 
           {/* Heat Bar with Moving Wok Hei Sweet Zone */}
-          <div className="mb-3">
-            <div className="flex justify-between text-[11px] font-mono mb-1">
-              <span className="text-[#cec0ae]">BURNER HEAT (HOLD W)</span>
+          <div className="mb-2.5 sm:mb-3">
+            <div className="flex justify-between text-[10px] sm:text-[11px] font-mono mb-1">
+              <span className="text-[#cec0ae]">BURNER HEAT (HOLD)</span>
               <span
                 className={
                   rush.scorchPenaltyActive ? 'text-[#ff7661] font-bold' : 'text-[#5ef29d] font-bold'
@@ -147,43 +150,49 @@ export function VipRushOverlay() {
           </div>
 
           {/* Controls Row: Heat Pump + Rhythmic Toss Ring */}
-          <div className="grid grid-cols-2 gap-2.5 mb-2.5">
+          <div className="grid grid-cols-2 gap-2 sm:gap-2.5 mb-2 sm:mb-2.5">
             <button
               type="button"
-              onPointerDown={() => {
+              onContextMenu={(e) => e.preventDefault()}
+              onPointerDown={(e) => {
+                e.stopPropagation();
                 soundEngine.unlock();
                 setVipHeatingHeld(true);
               }}
               onPointerUp={() => setVipHeatingHeld(false)}
+              onPointerCancel={() => setVipHeatingHeld(false)}
               onPointerLeave={() => setVipHeatingHeld(false)}
-              className={`py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-2 border transition cursor-pointer ${
+              className={`py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 sm:gap-2 border transition cursor-pointer touch-none select-none ${
                 vipHeatingHeld
                   ? 'bg-gradient-to-b from-[#e05246] to-[#b9322c] border-[#ffd089] text-white scale-[0.98]'
                   : 'bg-[#ffb460]/18 border-[#ffb460]/50 text-[#ffd089] hover:bg-[#ffb460]/28'
               }`}
             >
-              <Flame className="w-4 h-4" />
-              Pump Burner (W / Hold)
+              <Flame className="w-4 h-4 shrink-0" />
+              <span>Hold Burner (W)</span>
             </button>
 
             <button
               type="button"
+              onContextMenu={(e) => e.preventDefault()}
               onClick={() => {
                 soundEngine.unlock();
                 const hit = pressVipToss();
                 if (hit) soundEngine.playFlameWhoosh();
                 else soundEngine.playWokSizzle(0.7);
               }}
-              className={`py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-2 border transition cursor-pointer ${
+              className={`py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 sm:gap-2 border transition cursor-pointer touch-none select-none ${
                 rush.tossPromptActive
                   ? 'bg-[#facc15] border-white text-[#1a1008] animate-pulse shadow-[0_0_18px_rgba(250,204,21,0.55)]'
                   : 'bg-[#f6efe4]/[0.08] border-[#ffb460]/25 text-[#f6efe4] hover:bg-[#ffb460]/16'
               }`}
             >
-              <Sparkles className="w-4 h-4" />
-              {rush.tossPromptActive
-                ? `TOSS NOW! (${rush.tossPromptTimeLeft.toFixed(1)}s)`
-                : 'Wok Toss (SPACE)'}
+              <Sparkles className="w-4 h-4 shrink-0" />
+              <span>
+                {rush.tossPromptActive
+                  ? `TOSS! (${rush.tossPromptTimeLeft.toFixed(1)}s)`
+                  : 'Wok Toss'}
+              </span>
             </button>
           </div>
 

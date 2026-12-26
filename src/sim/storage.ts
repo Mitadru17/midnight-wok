@@ -90,7 +90,8 @@ export function createInitialState(options?: {
 
     qualityTier: 'high',
     steamStripMode: false,
-    cameraPreset: 'overview',
+    cameraPreset: 'play',
+    controlMode: 'auto',
     audio: {
       masterVolume: 0.7,
       rainVolume: 0.55,

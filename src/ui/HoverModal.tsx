@@ -57,7 +57,7 @@ export function HoverModal({
 
   return (
     <div
-      className="fixed inset-0 z-30 flex items-center justify-center p-3 sm:p-5 pointer-events-auto bg-black/58 animate-backdrop-fade"
+      className="fixed inset-0 z-30 flex items-center justify-center p-2.5 sm:p-5 pointer-events-auto bg-black/58 animate-backdrop-fade"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) {
           onClose();
@@ -70,7 +70,7 @@ export function HoverModal({
         role="dialog"
         aria-modal="true"
         aria-label={ariaLabel ?? title}
-        className={`relative w-full ${maxWidthClass} max-h-[min(78vh,600px)] lacquer-modal rounded-2xl flex flex-col overflow-hidden outline-none animate-modal-pop`}
+        className={`relative w-full ${maxWidthClass} max-h-[min(84dvh,640px)] lacquer-modal rounded-2xl flex flex-col overflow-hidden outline-none animate-modal-pop`}
       >
         {/* Glowing vermilion-amber top rim */}
         <div className="h-[2.5px] w-full lacquer-accent-bar shrink-0" />

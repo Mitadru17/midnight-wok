@@ -43,14 +43,18 @@ import {
   tickVipRush,
   triggerWokToss,
 } from './vipRush';
+import { soundEngine } from '../audio/soundEngine';
+import { playerInput } from './playerInput';
 import type {
   AudioSettings,
   BaseDishId,
   CameraPreset,
+  ControlMode,
   DrawerTab,
   FranchiseCityId,
   GameState,
   IngredientId,
+  ProximityPromptTarget,
   QualityTier,
   SlotItemType,
 } from './types';
@@ -63,6 +67,9 @@ export interface GameStore extends GameState {
   vipHeatingHeld: boolean;
   hudHiddenForCapture: boolean;
   lastToast: { id: number; message: string; accent: string } | null;
+  activePrompt: ProximityPromptTarget | null;
+  shiftLock: boolean;
+  mobileMenuOpen: boolean;
 
   // Derived helpers
   getRates: () => ReturnType<typeof computeAlleyRates>;
@@ -79,6 +86,11 @@ export interface GameStore extends GameState {
   setSelectedSlotIndex: (index: number | null) => void;
   setBuildMode: (enabled: boolean) => void;
   setCameraPreset: (preset: CameraPreset) => void;
+  setControlMode: (mode: ControlMode) => void;
+  setActivePrompt: (prompt: ProximityPromptTarget | null) => void;
+  setShiftLock: (enabled: boolean) => void;
+  setMobileMenuOpen: (open: boolean) => void;
+  triggerActivePrompt: (secondary?: boolean) => void;
   setQualityTier: (tier: QualityTier) => void;
   toggleSteamStripMode: (force?: boolean) => void;
   setAudioSettings: (patch: Partial<AudioSettings>) => void;
@@ -153,6 +165,9 @@ export const useGameStore = create<GameStore>((set, get) => ({
   vipHeatingHeld: false,
   hudHiddenForCapture: false,
   lastToast: null,
+  activePrompt: null,
+  shiftLock: false,
+  mobileMenuOpen: false,
 
   getRates: () => computeAlleyRates(get(), Date.now()),
   getMutationMatrix: () => buildMutationMatrix(get().matrixSeed),
@@ -250,6 +265,51 @@ export const useGameStore = create<GameStore>((set, get) => ({
   setSelectedSlotIndex: (index) => set({ selectedSlotIndex: index }),
   setBuildMode: (enabled) => set({ buildMode: enabled }),
   setCameraPreset: (preset) => set({ cameraPreset: preset }),
+  setControlMode: (mode) => {
+    set({ controlMode: mode });
+    saveToLocalStorage(get());
+  },
+  setActivePrompt: (prompt) => {
+    const cur = get().activePrompt;
+    if (cur?.id === prompt?.id && cur?.subtitle === prompt?.subtitle) return;
+    set({ activePrompt: prompt });
+  },
+  setShiftLock: (enabled) => {
+    playerInput.setShiftLock(enabled);
+    set({ shiftLock: enabled });
+  },
+  setMobileMenuOpen: (open) => set({ mobileMenuOpen: open }),
+  triggerActivePrompt: (secondary = false) => {
+    const state = get();
+    const prompt = state.activePrompt;
+    if (!prompt) return;
+    soundEngine.unlock();
+    if (prompt.kind === 'cook_stall') {
+      const idx = prompt.slotIndex ?? 0;
+      if (secondary) {
+        set({ selectedSlotIndex: idx, activeDrawer: 'alley_build', buildMode: true });
+      } else {
+        state.manualClickCook(idx);
+        playerInput.triggerCookAnim();
+        soundEngine.playWokSizzle(0.95);
+        get().pushToast('Fresh bowl served!', '#ffd089');
+      }
+      return;
+    }
+    if (prompt.kind === 'build_pad' || prompt.kind === 'manage_slot') {
+      const idx = prompt.slotIndex ?? 0;
+      set({ selectedSlotIndex: idx, activeDrawer: 'alley_build', buildMode: true });
+      return;
+    }
+    if (prompt.kind === 'vip_critic') {
+      soundEngine.playFlameWhoosh();
+      state.launchVipRush();
+      return;
+    }
+    if (prompt.kind === 'midnight_van') {
+      set({ activeDrawer: 'midnight_van' });
+    }
+  },
   setQualityTier: (tier) => set({ qualityTier: tier }),
   toggleSteamStripMode: (force) =>
     set((s) => ({

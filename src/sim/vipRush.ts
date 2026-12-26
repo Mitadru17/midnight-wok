@@ -318,6 +318,7 @@ export function completeVipRush(state: GameState, now: number): {
       cash: +(state.cash + cashPayout).toFixed(2),
       lifetimeCash: +(state.lifetimeCash + cashPayout).toFixed(2),
       streetRep: +(state.streetRep + repBonus).toFixed(2),
+      cameraPreset: 'play',
       viralQueueEndsAt: Math.max(state.viralQueueEndsAt, now + viralDurationSec * 1000),
       vipRush: {
         ...createIdleVipRush(),

@@ -28,9 +28,18 @@ body,
   margin: 0;
   padding: 0;
   overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
   background: #08070a;
   font-family: var(--font-sans);
   color: #f6efe4;
+}
+
+.canvas-touch-lock {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 /* Legacy alias kept sleek for toasts/shared overlays */

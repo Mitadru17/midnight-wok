@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Download, Monitor, RotateCcw, Upload, Wrench } from 'lucide-react';
+import { Download, Gamepad2, Monitor, RotateCcw, Upload, Wrench } from 'lucide-react';
+import { playerInput } from '../sim/playerInput';
 import { useGameStore } from '../sim/store';
-import type { QualityTier } from '../sim/types';
+import type { ControlMode, QualityTier } from '../sim/types';
 import { HoverModal } from './HoverModal';
 
 const QUALITY_OPTIONS: Array<{ id: QualityTier; label: string; hint: string }> = [
@@ -10,10 +11,19 @@ const QUALITY_OPTIONS: Array<{ id: QualityTier; label: string; hint: string }> =
   { id: 'low', label: 'LOW', hint: 'Battery saver' },
 ];
 
+const CONTROL_OPTIONS: Array<{ id: ControlMode; label: string; hint: string }> = [
+  { id: 'auto', label: 'AUTO', hint: 'Auto-detect phone/PC' },
+  { id: 'touch', label: 'TOUCH', hint: 'Thumbstick & buttons' },
+  { id: 'desktop', label: 'PC', hint: 'WASD & mouse look' },
+];
+
 export function SettingsModal() {
   const matrixSeed = useGameStore((s) => s.matrixSeed);
   const qualityTier = useGameStore((s) => s.qualityTier);
+  const controlMode = useGameStore((s) => s.controlMode ?? 'auto');
   const setQualityTier = useGameStore((s) => s.setQualityTier);
+  const setControlMode = useGameStore((s) => s.setControlMode);
+  const setCameraPreset = useGameStore((s) => s.setCameraPreset);
   const setActiveDrawer = useGameStore((s) => s.setActiveDrawer);
   const exportSaveJson = useGameStore((s) => s.exportSaveJson);
   const importSaveJson = useGameStore((s) => s.importSaveJson);
@@ -57,11 +67,54 @@ export function SettingsModal() {
     <HoverModal
       seal="設"
       title="Settings"
-      subtitle="Graphics quality, save backups, and fast-test controls."
+      subtitle="Controls, graphics quality, save backups, and fast-test tools."
       maxWidthClass="max-w-lg"
       onClose={() => setActiveDrawer(null)}
     >
       <div className="flex flex-col gap-3.5 text-xs">
+        {/* Controls Mode (Roblox PC vs Mobile Touch) */}
+        <section className="lacquer-card rounded-2xl p-3.5 flex flex-col gap-2.5">
+          <div className="flex items-center justify-between">
+            <span className="flex items-center gap-1.5 text-[11px] font-mono font-semibold uppercase tracking-wider text-[#ffd089]">
+              <Gamepad2 className="w-3.5 h-3.5" /> Controls Mode
+            </span>
+            <span className="text-[11px] text-[#cec0ae]">
+              {CONTROL_OPTIONS.find((c) => c.id === controlMode)?.hint}
+            </span>
+          </div>
+          <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-black/45 border border-[#ffb460]/18">
+            {CONTROL_OPTIONS.map((opt) => {
+              const active = controlMode === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setControlMode(opt.id)}
+                  className={`py-2 rounded-lg font-mono text-xs font-bold tracking-wider transition cursor-pointer ${
+                    active
+                      ? 'bg-gradient-to-b from-[#ffb85f] to-[#e88a2e] text-[#1a1008] shadow-[0_3px_10px_rgba(255,159,67,0.3)]'
+                      : 'text-[#dfd3c3] hover:text-white hover:bg-[#f6efe4]/[0.06]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              playerInput.resetPlayerPosition();
+              setCameraPreset('play');
+              setActiveDrawer(null);
+              pushToast('Respawned chef at alley center!', '#ffd089');
+            }}
+            className="py-2 px-3 rounded-xl bg-[#f6efe4]/[0.08] hover:bg-[#ffb460]/18 border border-[#ffb460]/22 text-[#faf3e6] font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition"
+          >
+            <RotateCcw className="w-3.5 h-3.5 text-[#ffb460]" /> Respawn Chef
+          </button>
+        </section>
+
         {/* Graphics Quality Segmented Pill Bar */}
         <section className="lacquer-card rounded-2xl p-3.5 flex flex-col gap-2.5">
           <div className="flex items-center justify-between">

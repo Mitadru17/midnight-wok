@@ -37,16 +37,25 @@ python3 -u scripts/polish-capture.py 06-final --fps --hud  # Visual capture & FP
   - **Midnight Supplier Van:** Arrives every 6–8 minutes for 3 minutes carrying black-market ingredients and Golden Wok Relics.
   - **4 Unfolding Tiers & Prestige Franchise:** *Rain Tarp → Lantern Row → The Backroom → Neon Arcade* → **Franchise New City** (*Tokyo → Taipei → Bangkok → Seoul*), retaining Grimoire discoveries while stacking permanent city multipliers.
 
-### Controls & Shortcuts
-| Key / Input | Action |
+### Controls & Shortcuts (PC & Mobile — Roblox Style)
+| Platform / Input | Action |
 |---|---|
-| `D` | Toggle **Steam Strip Mode** (minimal bottom dock, DPR `0.75`, ~24 FPS cap) |
-| `1` / `2` / `3` / `4` | Switch camera presets (`Alley`, `Wok`, `Street`, `Grid`) |
-| `W` (hold) | Pump wok burner flame during VIP Critic Rush |
-| `SPACE` | Flip / toss wok on rhythmic prompt during VIP Critic Rush |
-| `Esc` | Close active drawer/modal |
-| Mouse Drag / Scroll | Damped Orbit / Pan / Zoom clamped to the alley corridor |
-| Click Stall / Van / VIP | Inspect slot, assign recipe, trade spices, or launch VIP Rush |
+| `WASD` / `Arrow Keys` (PC) | Walk your Head Chef avatar around the rainy alley (auto-switches to `Play` camera) |
+| `Shift` (PC) | Sprint |
+| `Space` (PC) | Jump (with coyote time, jump buffer & wet puddle splash VFX) |
+| Right-Click Drag / Left-Drag / Wheel (PC) | Third-person camera orbit & zoom |
+| `L` (PC) | Toggle Roblox **Shift-Lock** camera & center reticle |
+| `E` / `F` (PC) | Trigger nearest **ProximityPrompt** (`Cook & Serve`, `Build Pad`, `VIP`, `Van`) / Manage Stall |
+| Virtual Thumbstick (Phone/Touch) | Walk (push to edge to auto-`RUN`) |
+| Touch Drag / Two-Finger Pinch (Phone/Touch) | Orbit & zoom camera simultaneously while moving |
+| Circular Jump & Action Buttons (Phone/Touch) | Jump & dynamic context Interact (`COOK` / `BUILD` / `VIP` / `VAN`) |
+| `H` | Toggle **Steam Strip Mode** (minimal bottom dock, DPR `0.75`, ~24 FPS cap) |
+| `1` / `2` / `3` / `4` / `5` | Switch camera presets (`Play`, `Alley`, `Wok`, `Street`, `Grid`) |
+| `W` (hold) / `SPACE` (during VIP Rush) | Pump wok burner flame / Toss wok on rhythmic prompt (touch-safe buttons on phones) |
+| `Esc` | Close active modal / exit Shift-Lock |
+| Click / Tap Stall, Van, or VIP | Inspect slot, assign recipe, trade spices, or launch VIP Rush |
+
+You can also force `AUTO | TOUCH | PC` controls or tap **Respawn Chef** anytime inside **Settings**.
 
 ### Fast-Test / Debug Controls
 Open the **Settings (gear)** modal → click **SHOW** next to **Fast-Test / Debug Controls** to immediately:

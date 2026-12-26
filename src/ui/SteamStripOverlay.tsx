@@ -93,10 +93,10 @@ export function SteamStripOverlay() {
           type="button"
           onClick={() => toggleSteamStripMode(false)}
           className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#ffb460]/18 hover:bg-[#ffb460]/30 border border-[#ffb460]/35 text-[#ffd089] font-mono text-[11px] font-semibold cursor-pointer transition"
-          title="Expand HUD (D)"
+          title="Expand HUD (H)"
         >
           <Maximize2 className="w-3 h-3" />
-          Expand (D)
+          Expand (H)
         </button>
       </div>
     </div>

@@ -314,7 +314,27 @@ export interface FranchiseCityDef {
 }
 
 export type QualityTier = 'high' | 'medium' | 'low';
-export type CameraPreset = 'overview' | 'wok' | 'street' | 'grid';
+export type CameraPreset = 'play' | 'overview' | 'wok' | 'street' | 'grid';
+export type ControlMode = 'auto' | 'touch' | 'desktop';
+export type ProximityPromptKind =
+  | 'cook_stall'
+  | 'manage_slot'
+  | 'build_pad'
+  | 'vip_critic'
+  | 'midnight_van';
+
+export interface ProximityPromptTarget {
+  id: string;
+  kind: ProximityPromptKind;
+  title: string;
+  subtitle: string;
+  shortAction: string;
+  slotIndex?: number;
+  x: number;
+  z: number;
+  accentColor: string;
+}
+
 export type DrawerTab =
   | 'spice_lab'
   | 'alley_build'
@@ -387,6 +407,7 @@ export interface GameState {
   qualityTier: QualityTier;
   steamStripMode: boolean;
   cameraPreset: CameraPreset;
+  controlMode?: ControlMode;
   audio: AudioSettings;
   pendingReceipt: AfkReceipt | null;
 }

@@ -418,6 +418,7 @@ export function AlleySlots() {
   const tier = useGameStore((s) => s.tier);
   const selectedSlotIndex = useGameStore((s) => s.selectedSlotIndex);
   const buildMode = useGameStore((s) => s.buildMode);
+  const activePromptSlot = useGameStore((s) => s.activePrompt?.slotIndex ?? null);
   const setSelectedSlotIndex = useGameStore((s) => s.setSelectedSlotIndex);
   const setActiveDrawer = useGameStore((s) => s.setActiveDrawer);
   const manualClickCook = useGameStore((s) => s.manualClickCook);
@@ -517,17 +518,28 @@ export function AlleySlots() {
               </group>
             )}
 
-            {/* Empty unlocked build pad marker */}
+            {/* Empty unlocked build pad marker (Roblox Tycoon step-pad!) */}
             {unlocked && !slot.itemType && (
-              <mesh position={[0, 0.032, 0.2]} rotation={[-Math.PI / 2, 0, 0]}>
-                <ringGeometry args={[0.52, 0.62, 24]} />
-                <meshStandardMaterial
-                  color={isSelected || isHover ? '#ff9f43' : '#38bdf8'}
-                  emissive={isSelected || isHover ? '#ff9f43' : '#38bdf8'}
-                  emissiveIntensity={1.15}
-                  toneMapped={false}
-                />
-              </mesh>
+              <group position={[0, 0.032, 0.2]}>
+                <mesh rotation={[-Math.PI / 2, 0, 0]}>
+                  <ringGeometry args={[0.52, 0.65, 28]} />
+                  <meshStandardMaterial
+                    color={isSelected || isHover || activePromptSlot === slot.index ? '#ffb460' : '#38bdf8'}
+                    emissive={isSelected || isHover || activePromptSlot === slot.index ? '#ff9f43' : '#38bdf8'}
+                    emissiveIntensity={activePromptSlot === slot.index ? 1.55 : 1.15}
+                    toneMapped={false}
+                  />
+                </mesh>
+                <mesh position={[0, -0.008, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+                  <circleGeometry args={[0.5, 24]} />
+                  <meshBasicMaterial
+                    color={activePromptSlot === slot.index ? '#ffb460' : '#38bdf8'}
+                    transparent
+                    opacity={activePromptSlot === slot.index ? 0.28 : 0.12}
+                    depthWrite={false}
+                  />
+                </mesh>
+              </group>
             )}
 
             {/* Built hero stall / utility structure */}
